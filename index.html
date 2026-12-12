@@ -1,1742 +1,781 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DOTA 2 BET MANAGER PRO</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Fuentes: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          }
-        }
-      }
-    };
-  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DOTA 2 BET MANAGER PRO • Remoto</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    body {
-      background-color: #090d16;
-      color: #f3f4f6;
-      font-family: 'Inter', sans-serif;
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2b;
+      --card-2: #1a233a;
+      --border: #26324d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-dark: #059669;
+      --red: #ef4444;
+      --red-dark: #b91c1c;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
     }
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 40px; }
+    body.overlay-mode { background: transparent; padding: 0; overflow: hidden; }
+
+    /* OVERLAY STREAM MODE */
+    .overlay-wrapper {
+      width: 100%; max-width: 520px; padding: 12px;
+      background: rgba(11, 15, 25, 0.92);
+      border: 2px solid rgba(59, 130, 246, 0.45);
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+      transition: all 0.25s ease;
     }
-    ::-webkit-scrollbar-track {
-      background: #0f172a;
+    .overlay-wrapper.chroma { background: #00ff00; border-color: #00cc00; }
+    .overlay-wrapper.chroma .ov-card { background: rgba(11, 15, 25, 0.95); padding: 12px; border-radius: 14px; }
+    .overlay-wrapper.panic-active { border-color: #ef4444; box-shadow: 0 0 25px rgba(239, 68, 68, 0.6); }
+
+    .ov-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .ov-title { font-size: 13px; font-weight: 800; letter-spacing: 0.6px; color: #e2e8f0; display: flex; align-items: center; gap: 6px; }
+    .ov-badge { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+
+    .ov-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .ov-side {
+      background: rgba(26, 35, 58, 0.9); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 10px; text-align: center;
     }
-    ::-webkit-scrollbar-thumb {
-      background: #334155;
-      border-radius: 4px;
+    .ov-side.win { border-top: 3px solid var(--green); }
+    .ov-side.lose { border-top: 3px solid var(--red); }
+    .ov-side-lbl { font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: var(--muted); }
+    .ov-side-pct { font-size: 26px; font-weight: 900; margin: 2px 0; }
+    .ov-side.win .ov-side-pct { color: #34d399; }
+    .ov-side.lose .ov-side-pct { color: #f87171; }
+    .ov-side-state { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; display: inline-block; }
+    .st-open { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .st-closed { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+
+    .ov-bar-bg { height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; display: flex; margin-bottom: 10px; }
+    .ov-bar-win { background: linear-gradient(90deg, #059669, #34d399); transition: width 0.35s ease; }
+    .ov-bar-lose { background: linear-gradient(90deg, #f87171, #dc2626); transition: width 0.35s ease; }
+
+    .ov-banner {
+      text-align: center; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 900; letter-spacing: 0.4px;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #475569;
+    .ov-banner.open { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+    .ov-banner.need { background: rgba(245, 158, 11, 0.22); border: 1px solid rgba(245, 158, 11, 0.6); color: #fde68a; }
+    .ov-banner.panic {
+      background: #dc2626; color: #fff; border: 2px solid #fecaca;
+      animation: pulseRed 1s infinite;
     }
-    .chroma-green {
-      background-color: #00FF00 !important;
+    @keyframes pulseRed { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.015); opacity: 0.85; } }
+
+    .ov-toolbar {
+      position: fixed; top: 6px; right: 6px; background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border); padding: 6px 10px; border-radius: 10px;
+      display: flex; gap: 6px; align-items: center; opacity: 0; transition: opacity 0.2s; z-index: 99;
     }
-    .chroma-blue {
-      background-color: #0000FF !important;
+    body.overlay-mode:hover .ov-toolbar { opacity: 1; }
+
+    /* ADMIN PANEL */
+    .container { max-width: 980px; margin: 0 auto; padding: 14px; }
+    .header {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: space-between; align-items: center;
     }
-    .overlay-translucent {
-      background-color: #090d16 !important;
+    .brand h1 { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+    .tag-pro { background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; font-size: 10px; padding: 2px 6px; border-radius: 6px; }
+    .conn-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 800; background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35);
     }
-    #overlay-toolbar {
-      transition: opacity 0.35s ease, transform 0.35s ease;
+    .conn-pill.online { background: rgba(16, 185, 129, 0.15); color: #34d399; border-color: rgba(16, 185, 129, 0.4); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+    .room-box {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--card-2);
+      padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border); width: 100%;
     }
-    #overlay-toolbar.toolbar-hidden {
-      opacity: 0;
-      transform: translateY(-12px);
-      pointer-events: none;
+    .room-box input {
+      background: var(--bg); border: 1px solid var(--border); color: #fff; padding: 7px 10px;
+      border-radius: 8px; font-weight: 800; width: 110px; text-transform: uppercase;
     }
-    @keyframes danger-pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.7); }
-      50% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); }
+
+    .btn {
+      border: none; border-radius: 10px; padding: 9px 13px; font-weight: 800; font-size: 13px;
+      cursor: pointer; color: #fff; transition: transform 0.1s, opacity 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
-    .animate-danger-pulse {
-      animation: danger-pulse 1.4s infinite;
+    .btn:active { transform: scale(0.97); }
+    .btn-blue { background: var(--blue); }
+    .btn-purple { background: var(--purple); }
+    .btn-green { background: var(--green-dark); }
+    .btn-red { background: var(--red-dark); }
+    .btn-amber { background: #d97706; }
+    .btn-ghost { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 7px; }
+
+    .panic-box {
+      background: linear-gradient(135deg, rgba(185, 28, 28, 0.25), rgba(127, 29, 29, 0.4));
+      border: 2px solid var(--red); border-radius: 16px; padding: 14px; margin-bottom: 14px; text-align: center;
+    }
+    .panic-btn {
+      width: 100%; padding: 15px; font-size: 16px; font-weight: 900; border-radius: 12px;
+      background: var(--red); color: #fff; border: none; cursor: pointer; letter-spacing: 0.5px;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+    }
+    .panic-btn.is-closed { background: var(--green-dark); box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4); }
+
+    .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    @media (min-width: 700px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .kpi-lbl { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi-val { font-size: 20px; font-weight: 900; margin-top: 4px; }
+
+    .form-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+    .grid-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    @media (min-width: 700px) { .grid-inputs { grid-template-columns: 1.3fr 1fr 1fr 1fr; } }
+    .field label { display: block; font-size: 11px; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); color: #fff;
+      padding: 11px; border-radius: 10px; font-size: 14px; font-weight: 700;
+    }
+
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      background: var(--card-2); border: 1px solid var(--border); color: #e2e8f0;
+      padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .chip:active { background: var(--blue); }
+
+    .locks-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .lock-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: flex; justify-content: space-between; align-items: center; }
+
+    .table-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 14px; overflow-x: auto; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+    th { text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase; padding: 8px; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .badge { padding: 3px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+    .b-win { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .b-lose { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .b-match { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+    .b-excess { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+
+    .settle-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; border: 1px solid var(--blue);
+      padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 800;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 999; display: none;
     }
   </style>
 </head>
-<body class="min-h-screen antialiased selection:bg-emerald-500 selection:text-slate-950">
+<body>
 
-  <!-- ==================== NOTIFICACIONES FLOTANTES (TOAST) ==================== -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-  <!-- ==================== MODAL CONFIRMACIÓN ==================== -->
-  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-      <h3 id="modal-title" class="text-lg font-extrabold text-white mb-2">Confirmar acción</h3>
-      <p id="modal-message" class="text-sm text-slate-300 mb-6"></p>
-      <div class="flex justify-end gap-3">
-        <button id="modal-cancel" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold transition">
-          Cancelar
-        </button>
-        <button id="modal-confirm" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold transition">
-          Confirmar
-        </button>
+  <!-- VISTA OVERLAY STREAM (?overlay=1) -->
+  <div id="overlayView" style="display:none;">
+    <div class="ov-toolbar">
+      <span id="ovConnStatus" style="font-size:11px; font-weight:800; color:#fbbf24;">Conectando...</span>
+      <button class="btn btn-ghost btn-sm" onclick="toggleOvBg('trans')">Translúcido</button>
+      <button class="btn btn-green btn-sm" onclick="toggleOvBg('chroma')">Chroma Verde</button>
+    </div>
+    <div id="ovWrapper" class="overlay-wrapper">
+      <div class="ov-card">
+        <div class="ov-top">
+          <div class="ov-title">⚔️ DOTA 2 • DINÁMICA EN VIVO <span id="ovMatchNum" style="color:#94a3b8;">#1</span></div>
+          <div class="ov-badge">RECOMPENSA <span id="ovMult">1.8</span>x</div>
+        </div>
+        <div class="ov-sides">
+          <div class="ov-side win">
+            <div class="ov-side-lbl">GANO PARTIDA</div>
+            <div id="ovWinPct" class="ov-side-pct">50%</div>
+            <span id="ovWinState" class="ov-side-state st-open">ABIERTO</span>
+          </div>
+          <div class="ov-side lose">
+            <div class="ov-side-lbl">PIERDO PARTIDA</div>
+            <div id="ovLosePct" class="ov-side-pct">50%</div>
+            <span id="ovLoseState" class="ov-side-state st-open">ABIERTO</span>
+          </div>
+        </div>
+        <div class="ov-bar-bg">
+          <div id="ovBarWin" class="ov-bar-win" style="width:50%"></div>
+          <div id="ovBarLose" class="ov-bar-lose" style="width:50%"></div>
+        </div>
+        <div id="ovBanner" class="ov-banner open">🟢 DINÁMICA ABIERTA — ENVÍA TUS PANES</div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== VISTA 1: OVERLAY PÚBLICO PARA STREAM (?overlay=1) ==================== -->
-  <div id="overlay-view" class="hidden min-h-screen flex-col items-center justify-center p-4 sm:p-6 transition-colors duration-300">
-    <!-- Barra de control auto-ocultable (3 segundos sin mover el mouse) -->
-    <div id="overlay-toolbar" class="fixed top-3 right-3 z-40 flex flex-wrap items-center gap-2 bg-slate-900/95 border border-slate-700 p-2 rounded-xl shadow-2xl">
-      <button type="button" onclick="setOverlayBg('TRANSLUCENT')" id="btn-bg-translucent"
-        class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold transition">
-        🪟 Translúcido
-      </button>
-      <button type="button" onclick="setOverlayBg('GREEN')" id="btn-bg-green"
-        class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-300 text-xs font-bold transition">
-        🟩 Chroma Verde
-      </button>
-      <button type="button" onclick="setOverlayBg('BLUE')" id="btn-bg-blue"
-        class="px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/50 text-blue-300 text-xs font-bold transition">
-        🟦 Chroma Azul
-      </button>
-      <button type="button" onclick="closeOverlayView()"
-        class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">
-        ✖️ Cerrar
-      </button>
-    </div>
-
-    <!-- TARJETA HUD PÚBLICA (SIN MONTOS TOTALES NI POZO ACUMULADO) -->
-    <div id="ov-hud-card" class="w-full max-w-2xl bg-slate-950/90 backdrop-blur-md border-2 border-slate-700/90 rounded-3xl p-5 sm:p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] space-y-4">
-      <!-- Encabezado seguro para TikTok LIVE -->
-      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80 flex-wrap">
-        <div class="flex items-center gap-2">
-          <span class="text-xl">⚔️</span>
-          <span class="text-sm sm:text-base font-black tracking-wider uppercase text-white">DOTA 2 • DINÁMICA EN VIVO</span>
-        </div>
-        <span class="px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 font-mono font-black text-xs sm:text-sm">
-          RECOMPENSA <span id="ov-multiplier">1.8</span>x
-        </span>
+  <!-- VISTA PANEL ADMINISTRADOR (CELULAR / PC) -->
+  <div id="adminView" class="container" style="display:none;">
+    <div class="header">
+      <div class="brand">
+        <h1>🥖 PANADERÍA DOTA <span class="tag-pro">REMOTO</span></h1>
+        <span style="font-size:12px; color:var(--muted);">Control desde Celular • Partida #<span id="uiMatchNum">1</span></span>
+      </div>
+      <div id="connPill" class="conn-pill">
+        <span class="dot"></span>
+        <span id="connText">Conectando sala...</span>
       </div>
 
-      <!-- Porcentajes y Estados de cada lado (Sin montos acumulados) -->
-      <div class="space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-sm sm:text-base font-black uppercase tracking-wider text-emerald-400">🟢 GANO</span>
-            <span id="ov-pct-gano" class="text-2xl sm:text-3xl font-mono font-black text-white">50%</span>
-            <span id="ov-status-gano" class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black">🔓 ABIERTO</span>
-          </div>
-          <div class="flex items-center gap-2 flex-wrap justify-end">
-            <span id="ov-status-pierdo" class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black">🔓 ABIERTO</span>
-            <span id="ov-pct-pierdo" class="text-2xl sm:text-3xl font-mono font-black text-white">50%</span>
-            <span class="text-sm sm:text-base font-black uppercase tracking-wider text-rose-400">PIERDO 🔴</span>
-          </div>
-        </div>
-
-        <!-- Barra Animada de Equilibrio -->
-        <div class="w-full h-7 bg-slate-900 rounded-2xl overflow-hidden flex border-2 border-slate-800 p-0.5">
-          <div id="ov-bar-gano" class="h-full rounded-l-xl bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500 flex items-center justify-start pl-3 text-xs font-black text-slate-950" style="width: 50%">
-            50%
-          </div>
-          <div id="ov-bar-pierdo" class="h-full rounded-r-xl bg-gradient-to-l from-rose-600 to-rose-400 transition-all duration-500 flex items-center justify-end pr-3 text-xs font-black text-white" style="width: 50%">
-            50%
-          </div>
-        </div>
-      </div>
-
-      <!-- Banner Dinámico: Muestra SOLO el monto exacto que falta para equilibrar o alerta de cierre -->
-      <div id="ov-callout-box" class="rounded-2xl p-4 text-center border-2 border-emerald-500/50 bg-emerald-500/15 text-emerald-200 transition-all">
-        <div id="ov-callout-text" class="text-base sm:text-xl font-black tracking-tight uppercase">
-          🟢 DINÁMICA ABIERTA — ENVÍA TUS PANES
-        </div>
-      </div>
-
-      <!-- Pie limpio sin exponer volumen total -->
-      <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px] sm:text-xs font-bold text-slate-400">
-        <span>⚖️ EQUILIBRIO EN TIEMPO REAL</span>
-        <span class="text-emerald-400">⚡ ENTREGA AL INSTANTE AL TERMINAR</span>
+      <div class="room-box">
+        <span style="font-size:12px; font-weight:800; color:var(--muted);">SALA STREAM:</span>
+        <input id="roomInput" type="text" value="DOTA1" maxlength="15" />
+        <button class="btn btn-blue btn-sm" onclick="changeRoom()">Conectar Sala</button>
+        <button class="btn btn-purple btn-sm" onclick="copyOverlayLink()">📋 Copiar Link para OBS/TikTok</button>
+        <button class="btn btn-ghost btn-sm" onclick="openLocalOverlay()">🪟 Probar Overlay Aquí</button>
       </div>
     </div>
-  </div>
 
-  <!-- ==================== VISTA 2: PANEL DE CONTROL PRIVADO (ADMIN) ==================== -->
-  <div id="admin-view" class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+    <!-- BOTÓN DE PÁNICO -->
+    <div class="panic-box">
+      <button id="panicBtn" class="panic-btn" onclick="togglePanic()">⛔ PARAR TODO / DINÁMICA CERRADA (F2)</button>
+      <div style="font-size:11px; color:#fca5a5; margin-top:6px;">Bloquea ambos lados al instante en el stream de tu amigo mientras terminas de registrar los Yape/Plin.</div>
+    </div>
 
-    <!-- BARRA SUPERIOR Y BOTÓN DE PÁNICO GIGANTE -->
-    <header class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
-      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <!-- Título y Estado -->
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-rose-600 p-0.5 shrink-0">
-            <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center text-2xl">
-              ⚔️
-            </div>
-          </div>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">
-                DOTA 2 <span class="text-emerald-400">BET MANAGER</span> <span class="text-amber-400 text-sm align-top">PRO</span>
-              </h1>
-              <span id="header-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                🟢 DINÁMICA ABIERTA
-              </span>
-              <span id="match-number-badge" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono text-xs font-bold">
-                Partida #1
-              </span>
-            </div>
-            <p class="text-xs text-slate-400 mt-0.5">Panel Privado de Administración • Sincronización en tiempo real con Overlay</p>
-          </div>
-        </div>
-
-        <!-- Controles: Unidad, Multiplicador, Sonido, Overlay, Historial -->
-        <div class="flex flex-wrap items-center gap-2">
-          <!-- Unidad -->
-          <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5">
-            <label for="unit-select" class="text-[11px] font-semibold text-slate-400 mr-1.5">Unidad</label>
-            <select id="unit-select" class="bg-transparent text-sm font-bold text-white focus:outline-none cursor-pointer">
-              <option value="🥖" class="bg-slate-900">🥖 (Panes)</option>
-              <option value="S/" class="bg-slate-900">S/ (Soles)</option>
-              <option value="$" class="bg-slate-900">$ (USD)</option>
-            </select>
-          </div>
-
-          <!-- Multiplicador -->
-          <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5">
-            <label for="multiplier-input" class="text-[11px] font-semibold text-slate-400 mr-1.5">Pago</label>
-            <input id="multiplier-input" type="number" step="0.05" min="1.05" max="1.99" value="1.8"
-              class="w-12 bg-transparent text-sm font-mono font-bold text-amber-400 focus:outline-none text-right" />
-            <span class="text-xs font-bold text-amber-400 ml-0.5">x</span>
-          </div>
-
-          <!-- Toggle Sonido -->
-          <button type="button" id="btn-sound-toggle" onclick="toggleSound()"
-            class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition">
-            🔊 Sonido ON
-          </button>
-
-          <!-- Botón Historial -->
-          <button type="button" onclick="openHistoryModal()"
-            class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-bold transition">
-            📚 Historial (<span id="history-count-badge">0</span>)
-          </button>
-
-          <!-- Botón Abrir Ventana Overlay -->
-          <button type="button" onclick="openOverlayWindow()"
-            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-extrabold transition shadow-lg shadow-indigo-950/60">
-            🪟 Abrir Ventana Overlay (Stream)
-          </button>
-        </div>
+    <!-- KPIS PRIVADOS -->
+    <div class="kpis">
+      <div class="kpi">
+        <div class="kpi-lbl">Total Gano</div>
+        <div id="kpiWin" class="kpi-val" style="color:#34d399;">🥖 0.00</div>
       </div>
-
-      <!-- BOTÓN DE PÁNICO GIGANTE -->
-      <div id="panic-bar" class="rounded-2xl p-3.5 bg-slate-950/90 border-2 border-rose-500/40 flex flex-col sm:flex-row items-center justify-between gap-3 transition-all">
-        <div class="flex items-center gap-3 text-center sm:text-left">
-          <span id="panic-icon" class="text-2xl">🛡️</span>
-          <div>
-            <div id="panic-title" class="text-xs sm:text-sm font-black uppercase tracking-wider text-rose-400">
-              Control Maestro de Cierre Instantáneo (Tecla F2 o Esc)
-            </div>
-            <p id="panic-subtitle" class="text-xs text-slate-400">
-              Detiene ambos lados al instante en tu panel y en el Stream mientras terminas de registrar los pagos entrantes.
-            </p>
-          </div>
-        </div>
-        <button type="button" id="btn-panic" onclick="togglePanicStop()"
-          class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-sm sm:text-base tracking-wide shadow-lg shadow-rose-950/70 border border-rose-400/50 transition shrink-0">
-          ⛔ PARAR TODO / CERRADO (F2)
-        </button>
+      <div class="kpi">
+        <div class="kpi-lbl">Total Pierdo</div>
+        <div id="kpiLose" class="kpi-val" style="color:#f87171;">🥖 0.00</div>
       </div>
-    </header>
+      <div class="kpi">
+        <div class="kpi-lbl">Pozo Calzado</div>
+        <div id="kpiMatched" class="kpi-val" style="color:#60a5fa;">🥖 0.00</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Tu Comisión (20%)</div>
+        <div id="kpiProfit" class="kpi-val" style="color:#fbbf24;">🥖 0.00</div>
+      </div>
+    </div>
 
-    <!-- BANNER DE ALERTA OPERATIVA EN VIVO -->
-    <div id="operational-alert" class="rounded-2xl p-4 border-2 border-slate-700 bg-slate-900/90 flex flex-col sm:flex-row items-center justify-between gap-3 transition-all">
-      <div class="flex items-center gap-3 text-center sm:text-left">
-        <span id="alert-icon" class="text-3xl shrink-0">🟢</span>
+    <!-- BLOQUEOS POR LADO -->
+    <div class="locks-row">
+      <div class="lock-card">
         <div>
-          <div id="alert-title" class="text-base sm:text-lg font-black text-white">ESPERANDO REGISTROS — Libro listo para operar</div>
-          <div id="alert-subtitle" class="text-xs sm:text-sm text-slate-400">Registra cada envío apenas caiga en tu cuenta.</div>
+          <div style="font-size:12px; font-weight:800;">LADO GANO</div>
+          <div id="lblLockWin" style="font-size:11px; color:#34d399;">Recibiendo panes</div>
         </div>
+        <button id="btnLockWin" class="btn btn-ghost btn-sm" onclick="toggleLock('WIN')">🔓 Cerrar</button>
       </div>
-      <div id="alert-badge" class="px-4 py-1.5 rounded-xl bg-slate-800 text-slate-300 font-mono font-extrabold text-sm shrink-0">
-        BALANCE: 0
+      <div class="lock-card">
+        <div>
+          <div style="font-size:12px; font-weight:800;">LADO PIERDO</div>
+          <div id="lblLockLose" style="font-size:11px; color:#34d399;">Recibiendo panes</div>
+        </div>
+        <button id="btnLockLose" class="btn btn-ghost btn-sm" onclick="toggleLock('LOSE')">🔓 Cerrar</button>
       </div>
     </div>
 
-    <!-- 4 TARJETAS KPI PRIVADAS (SOLO ADMIN) -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <!-- KPI 1: TOTAL GANO -->
-      <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">TOTAL GANO</span>
-          <button type="button" id="btn-lock-gano" onclick="toggleSideLock('GANO')"
-            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-emerald-500/15 border-emerald-500/30 text-emerald-300 transition">
-            🔓 Abierto
-          </button>
+    <!-- REGISTRO RÁPIDO -->
+    <div class="form-card">
+      <div style="font-size:13px; font-weight:900; margin-bottom:10px;">➕ REGISTRAR ENVÍO DE PANES</div>
+      <div class="grid-inputs">
+        <div class="field">
+          <label>Usuario / Alias</label>
+          <input id="inUser" type="text" placeholder="Ej. CarlosDota" />
         </div>
-        <div id="kpi-gano-total" class="text-2xl sm:text-3xl font-mono font-black text-white">🥖 0.00</div>
-        <div class="mt-2 flex items-center justify-between text-xs text-slate-400">
-          <span>Calzado: <strong id="kpi-gano-matched" class="text-emerald-400 font-mono">🥖 0.00</strong></span>
-          <span id="kpi-gano-excess" class="text-amber-400 font-mono font-bold"></span>
+        <div class="field">
+          <label>Celular Yape/Plin</label>
+          <input id="inPhone" type="tel" placeholder="999888777" maxlength="9" />
         </div>
-      </div>
-
-      <!-- KPI 2: TOTAL PIERDO -->
-      <div class="bg-slate-900 border border-rose-500/30 rounded-2xl p-4">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-extrabold uppercase tracking-wider text-rose-400">TOTAL PIERDO</span>
-          <button type="button" id="btn-lock-pierdo" onclick="toggleSideLock('PIERDO')"
-            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-emerald-500/15 border-emerald-500/30 text-emerald-300 transition">
-            🔓 Abierto
-          </button>
+        <div class="field">
+          <label>Lado</label>
+          <select id="inSide">
+            <option value="WIN">🟢 GANO</option>
+            <option value="LOSE">🔴 PIERDO</option>
+          </select>
         </div>
-        <div id="kpi-pierdo-total" class="text-2xl sm:text-3xl font-mono font-black text-white">🥖 0.00</div>
-        <div class="mt-2 flex items-center justify-between text-xs text-slate-400">
-          <span>Calzado: <strong id="kpi-pierdo-matched" class="text-rose-400 font-mono">🥖 0.00</strong></span>
-          <span id="kpi-pierdo-excess" class="text-amber-400 font-mono font-bold"></span>
+        <div class="field">
+          <label>Cantidad (🥖 Panes)</label>
+          <input id="inAmount" type="number" step="0.5" min="1" placeholder="0" />
         </div>
       </div>
 
-      <!-- KPI 3: VOLUMEN CALZADO + DESBALANCE -->
-      <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400">VOLUMEN CALZADO</span>
-          <span id="kpi-imbalance-tag" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono font-bold">Desbalance: 0</span>
-        </div>
-        <div id="kpi-matched-volume" class="text-2xl sm:text-3xl font-mono font-black text-white">🥖 0.00</div>
-        <div class="mt-2 text-xs text-slate-400">
-          Pozo total calzado: <strong id="kpi-total-pot" class="text-sky-300 font-mono">🥖 0.00</strong>
-        </div>
+      <div class="quick-chips">
+        <button class="chip" onclick="addQuick(5)">+5 🥖</button>
+        <button class="chip" onclick="addQuick(10)">+10 🥖</button>
+        <button class="chip" onclick="addQuick(20)">+20 🥖</button>
+        <button class="chip" onclick="addQuick(50)">+50 🥖</button>
+        <button class="chip" onclick="addQuick(100)">+100 🥖</button>
+        <button class="chip" style="border-color:#f59e0b; color:#fbbf24;" onclick="fillDiff()">⚡ Empatar Faltante</button>
       </div>
 
-      <!-- KPI 4: COMISIÓN NETA GARANTIZADA -->
-      <div class="bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-900 border border-amber-500/40 rounded-2xl p-4">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">COMISIÓN NETA</span>
-          <span id="kpi-comm-rate" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-mono font-bold">20% lado perdedor</span>
-        </div>
-        <div id="kpi-commission" class="text-2xl sm:text-3xl font-mono font-black text-amber-400">🥖 0.00</div>
-        <div class="mt-2 text-xs text-slate-400">
-          Ganancia asegurada (Riesgo cero)
-        </div>
-      </div>
-    </section>
-
-    <!-- SECCIÓN PRINCIPAL: FORMULARIO RÁPIDO + LIBRO FIFO -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-      <!-- FORMULARIO DE REGISTRO (4 COLUMNAS) -->
-      <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-5 h-fit space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-extrabold text-white flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-            Registrar Envío
-          </h2>
-          <button type="button" id="btn-empatar" onclick="fillExactBalance()"
-            class="hidden px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-xs font-black transition">
-            ⚡ Empatar (<span id="btn-empatar-val">🥖 0.00</span>)
-          </button>
-        </div>
-
-        <form id="bet-form" class="space-y-3.5">
-          <!-- Selector de Lado -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Lado elegido:</label>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button type="button" id="side-btn-gano" onclick="selectFormSide('GANO')"
-                class="py-3 rounded-xl font-extrabold text-sm border-2 transition flex items-center justify-center gap-1.5">
-                🟢 GANO
-              </button>
-              <button type="button" id="side-btn-pierdo" onclick="selectFormSide('PIERDO')"
-                class="py-3 rounded-xl font-extrabold text-sm border-2 transition flex items-center justify-center gap-1.5">
-                🔴 PIERDO
-              </button>
-            </div>
-          </div>
-
-          <!-- Alias / Usuario -->
-          <div>
-            <label for="bet-name" class="block text-xs font-semibold text-slate-400 mb-1">Usuario / Alias (TikTok / Yape)</label>
-            <input id="bet-name" type="text" required placeholder="Ej. Carlos_Dota" autocomplete="off"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none text-white text-sm font-medium" />
-          </div>
-
-          <!-- Celular 9 dígitos -->
-          <div>
-            <label for="bet-phone" class="block text-xs font-semibold text-slate-400 mb-1">Celular Yape / Plin (9 dígitos)</label>
-            <input id="bet-phone" type="tel" maxlength="12" placeholder="Ej. 987654321" autocomplete="off"
-              class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none text-white font-mono text-sm" />
-          </div>
-
-          <!-- Monto + Botones rápidos -->
-          <div>
-            <label for="bet-amount" class="block text-xs font-semibold text-slate-400 mb-1">Monto</label>
-            <div class="relative">
-              <span id="form-unit-prefix" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-bold text-sm">🥖</span>
-              <input id="bet-amount" type="number" step="0.5" min="0.5" required placeholder="0.00"
-                class="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none text-white font-mono font-bold text-base" />
-            </div>
-            <div class="grid grid-cols-4 gap-2 mt-2">
-              <button type="button" onclick="addQuickAmount(10)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs font-bold transition">+10</button>
-              <button type="button" onclick="addQuickAmount(20)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs font-bold transition">+20</button>
-              <button type="button" onclick="addQuickAmount(50)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs font-bold transition">+50</button>
-              <button type="button" onclick="addQuickAmount(100)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs font-bold transition">+100</button>
-            </div>
-          </div>
-
-          <!-- Aviso automático si lado está cerrado -->
-          <div id="form-locked-warning" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs leading-relaxed">
-            ⚠️ <strong>Lado cerrado o dinámica detenida:</strong> Este registro entrará automáticamente como <strong>⚠️ Excedente / Devolver (1.0x)</strong> sin afectar el pozo calzado.
-          </div>
-
-          <!-- Checkbox manual tardío -->
-          <label class="flex items-center gap-2.5 cursor-pointer select-none p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-            <input id="bet-late-checkbox" type="checkbox" class="w-4 h-4 rounded accent-amber-500 cursor-pointer" />
-            <span class="text-xs text-slate-300 font-medium">Marcar como fuera de hora (Devolver 1.0x)</span>
-          </label>
-
-          <button type="submit"
-            class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-950/50 transition">
-            ➕ Registrar (Enter)
-          </button>
-        </form>
-      </div>
-
-      <!-- TABLA FIFO CON FILTROS Y BÚSQUEDA (8 COLUMNAS) -->
-      <div class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-          <div>
-            <h2 class="text-base font-extrabold text-white flex items-center gap-2">
-              📋 Libro Cronológico FIFO
-              <span id="entries-count-badge" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono text-xs">0</span>
-            </h2>
-            <p class="text-xs text-slate-400">Calce automático 1 a 1. Divide parcialmente o envía excedentes a devolución.</p>
-          </div>
-          <input id="search-input" type="text" placeholder="🔍 Buscar usuario o celular..." oninput="renderAll()"
-            class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:outline-none text-xs text-white w-full sm:w-52" />
-        </div>
-
-        <!-- Pestañas de Filtro -->
-        <div class="flex flex-wrap items-center gap-2 mb-3 pb-3 border-b border-slate-800">
-          <button type="button" id="filter-tab-all" onclick="setFilterTab('ALL')"
-            class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition">
-            Todos
-          </button>
-          <button type="button" id="filter-tab-matched" onclick="setFilterTab('MATCHED')"
-            class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition">
-            ✅ Calzados
-          </button>
-          <button type="button" id="filter-tab-excess" onclick="setFilterTab('EXCESS')"
-            class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition">
-            ⚠️ Excedentes a Devolver (<span id="excess-count-badge">0</span>)
-          </button>
-        </div>
-
-        <!-- Tabla -->
-        <div class="overflow-x-auto flex-1">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                <th class="py-2.5 px-2">Hora</th>
-                <th class="py-2.5 px-2">Usuario / Celular</th>
-                <th class="py-2.5 px-2">Lado</th>
-                <th class="py-2.5 px-2 text-right">Enviado</th>
-                <th class="py-2.5 px-2 text-right">Calzado</th>
-                <th class="py-2.5 px-2 text-right">Devolver</th>
-                <th class="py-2.5 px-2 text-center">Estado FIFO</th>
-                <th class="py-2.5 px-2 text-center">Borrar</th>
-              </tr>
-            </thead>
-            <tbody id="fifo-table-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
-          </table>
-          <div id="empty-table-state" class="py-12 text-center text-slate-500 text-sm">
-            Aún no hay registros en esta partida.
-          </div>
-        </div>
-      </div>
+      <button class="btn btn-green" style="width:100%; padding:13px; font-size:15px;" onclick="addEntry()">✅ REGISTRAR Y ACTUALIZAR STREAM</button>
     </div>
 
-    <!-- SECCIÓN DE CIERRE DE PARTIDA Y LIQUIDACIÓN -->
-    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5 shadow-xl">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
-            🏁 Resultado de Partida y Cuadre de Caja
-            <span id="settlement-result-badge" class="hidden px-3 py-0.5 rounded-full text-xs font-black uppercase"></span>
-          </h2>
-          <p class="text-xs text-slate-400 mt-0.5">Selecciona el resultado al terminar la partida para generar las listas exactas de premios (1.8x) y devoluciones (1.0x).</p>
+    <!-- TABLA DE REGISTROS FIFO -->
+    <div class="table-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div class="tabs">
+          <button id="tabAll" class="btn btn-blue btn-sm" onclick="setFilter('ALL')">Todos (<span id="cntAll">0</span>)</button>
+          <button id="tabExcess" class="btn btn-ghost btn-sm" onclick="setFilter('EXCESS')">⚠️ Excedentes a Devolver (<span id="cntExcess">0</span>)</button>
         </div>
-
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button type="button" onclick="setMatchResult('GANO')"
-            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm transition shadow-lg shadow-emerald-950/50">
-            🏆 GANÓ LA PARTIDA
-          </button>
-          <button type="button" onclick="setMatchResult('PIERDO')"
-            class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm transition shadow-lg shadow-rose-950/50">
-            💀 PERDIÓ LA PARTIDA
-          </button>
-          <button type="button" onclick="resetCurrentMatch()"
-            class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold text-xs sm:text-sm transition">
-            🔄 Reiniciar Sin Guardar
-          </button>
-        </div>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">📥 Descargar Excel / CSV</button>
       </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Usuario / Celular</th>
+            <th>Lado</th>
+            <th>Monto</th>
+            <th>Estado FIFO</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="entriesBody"></tbody>
+      </table>
+    </div>
 
-      <!-- Detalle de Liquidación (Visible al elegir GANÓ o PERDIÓ) -->
-      <div id="settlement-details" class="hidden space-y-5">
-        <!-- Resumen Contable -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
-            <div class="text-[11px] font-bold uppercase text-slate-400">Total Recibido</div>
-            <div id="settle-total-in" class="text-xl font-mono font-black text-white mt-1">🥖 0.00</div>
-          </div>
-          <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-3.5">
-            <div class="text-[11px] font-bold uppercase text-emerald-400">Premios a Pagar (1.8x)</div>
-            <div id="settle-total-payout" class="text-xl font-mono font-black text-emerald-400 mt-1">🥖 0.00</div>
-          </div>
-          <div class="bg-slate-950 border border-rose-500/30 rounded-xl p-3.5">
-            <div class="text-[11px] font-bold uppercase text-rose-400">Devoluciones (1.0x)</div>
-            <div id="settle-total-refund" class="text-xl font-mono font-black text-rose-400 mt-1">🥖 0.00</div>
-          </div>
-          <div class="bg-slate-950 border border-amber-500/40 rounded-xl p-3.5">
-            <div class="text-[11px] font-bold uppercase text-amber-400">Tu Comisión Neta</div>
-            <div id="settle-net-profit" class="text-xl font-mono font-black text-amber-400 mt-1">🥖 0.00</div>
-          </div>
-        </div>
-
-        <!-- Barra de Progreso + Botones de Reporte y Guardado -->
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-300">
-              Progreso de Pagos y Devoluciones: <strong id="settle-progress-text" class="text-emerald-400 font-mono">0 / 0 (0%)</strong>
-            </span>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="copyWhatsAppSummary()"
-                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 text-xs font-bold transition">
-                📋 Copiar Resumen WhatsApp
-              </button>
-              <button type="button" onclick="exportCurrentCSV()"
-                class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition">
-                📥 Descargar Backup Excel / CSV
-              </button>
-              <button type="button" onclick="archiveAndNewMatch()"
-                class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition">
-                💾 Guardar en Historial y Nueva Partida
-              </button>
-            </div>
-          </div>
-          <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
-            <div id="settle-progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
-          </div>
-        </div>
-
-        <!-- Dos Columnas: Ganadores (1.8x) y Devoluciones (1.0x) -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <!-- Lista Ganadores -->
-          <div class="bg-slate-950 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
-            <h3 class="text-sm font-black uppercase tracking-wider text-emerald-400">
-              🏆 Lista de Ganadores (Pago 1.8x)
-            </h3>
-            <div id="winners-checklist" class="space-y-2"></div>
-          </div>
-
-          <!-- Lista Devoluciones -->
-          <div class="bg-slate-950 border border-rose-500/30 rounded-2xl p-4 space-y-3">
-            <h3 class="text-sm font-black uppercase tracking-wider text-rose-400">
-              ↩️ Lista de Devoluciones (Excedentes / Tardíos 1.0x)
-            </h3>
-            <div id="refunds-checklist" class="space-y-2"></div>
-          </div>
-        </div>
+    <!-- LIQUIDACIÓN Y NUEVA PARTIDA -->
+    <div class="form-card">
+      <div style="font-size:13px; font-weight:900; margin-bottom:6px;">🏆 LIQUIDAR RESULTADO DE PARTIDA</div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Selecciona quién ganó para calcular premios (1.8x) y devoluciones de excedentes:</div>
+      <div class="settle-box">
+        <button class="btn btn-green" onclick="settleMatch('WIN')">🏆 GANÓ LA PARTIDA</button>
+        <button class="btn btn-red" onclick="settleMatch('LOSE')">💀 PERDIÓ LA PARTIDA</button>
       </div>
-    </section>
-
-  </div>
-
-  <!-- ==================== MODAL HISTORIAL PERSISTENTE ==================== -->
-  <div id="history-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-6">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/60">
-        <div>
-          <h3 class="text-lg font-black text-white">📚 Historial de Partidas y Comisión Acumulada</h3>
-          <p class="text-xs text-slate-400">Respaldo guardado localmente en tu navegador.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="exportAllHistoryCSV()"
-            class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">
-            📥 Descargar Backup Excel / CSV
-          </button>
-          <button type="button" onclick="clearHistory()"
-            class="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-bold transition">
-            🗑️ Limpiar
-          </button>
-          <button type="button" onclick="closeHistoryModal()"
-            class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
-            ✖️ Cerrar
-          </button>
-        </div>
+      <div id="settleResult" style="margin-top:12px;"></div>
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span style="font-size:12px; color:#fbbf24; font-weight:800;">Ganancia acumulada del día: <span id="dayProfit">🥖 0.00</span></span>
+        <button class="btn btn-amber btn-sm" onclick="nextMatch()">💾 Guardar y Siguiente Partida</button>
       </div>
-
-      <!-- KPIs Acumulados del Día -->
-      <div class="grid grid-cols-3 gap-3 p-4 bg-slate-950/40 border-b border-slate-800">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
-          <div class="text-[11px] font-bold uppercase text-slate-400">Partidas Jugadas</div>
-          <div id="hist-total-matches" class="text-xl font-mono font-black text-white mt-0.5">0</div>
-        </div>
-        <div class="bg-slate-900 border border-sky-500/30 rounded-xl p-3">
-          <div class="text-[11px] font-bold uppercase text-sky-400">Volumen Calzado</div>
-          <div id="hist-total-volume" class="text-xl font-mono font-black text-sky-300 mt-0.5">🥖 0.00</div>
-        </div>
-        <div class="bg-slate-900 border border-amber-500/40 rounded-xl p-3">
-          <div class="text-[11px] font-bold uppercase text-amber-400">Comisión Acumulada</div>
-          <div id="hist-total-commission" class="text-xl font-mono font-black text-amber-400 mt-0.5">🥖 0.00</div>
-        </div>
-      </div>
-
-      <div id="history-list" class="p-4 overflow-y-auto space-y-3 flex-1"></div>
     </div>
   </div>
 
-  <!-- ==================== SCRIPT PRINCIPAL (BUG-FREE) ==================== -->
+  <div id="toast" class="toast"></div>
+
   <script>
-    (function () {
-      const STORAGE_KEY = 'dota2_bet_state_v3';
-      const HISTORY_KEY = 'dota2_bet_history_v3';
-      const CHANNEL_NAME = 'dota2_bet_sync';
+    const params = new URLSearchParams(window.location.search);
+    const isOverlay = params.get('overlay') === '1';
+    let roomCode = (params.get('sala') || localStorage.getItem('dota_room') || 'DOTA1').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-      const isOverlayParam = new URLSearchParams(window.location.search).get('overlay') === '1';
-      let syncChannel = null;
+    let state = {
+      matchNum: 1,
+      mult: 1.8,
+      panic: false,
+      lockWin: false,
+      lockLose: false,
+      entries: [],
+      dayProfit: 0,
+      history: []
+    };
+
+    let currentFilter = 'ALL';
+    let peer = null;
+    let conn = null;
+    let hostConns = [];
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => t.style.display = 'none', 2600);
+    }
+
+    function saveLocal() {
+      localStorage.setItem('dota_pan_state_v2', JSON.stringify(state));
+      localStorage.setItem('dota_room', roomCode);
+    }
+
+    function loadLocal() {
       try {
-        if ('BroadcastChannel' in window) {
-          syncChannel = new BroadcastChannel(CHANNEL_NAME);
+        const saved = JSON.parse(localStorage.getItem('dota_pan_state_v2'));
+        if (saved && Array.isArray(saved.entries)) state = { ...state, ...saved };
+      } catch (e) {}
+    }
+
+    function computeFIFO() {
+      let winTotal = 0, loseTotal = 0;
+      state.entries.forEach(e => {
+        if (e.side === 'WIN') winTotal += e.amount;
+        else loseTotal += e.amount;
+      });
+      const matched = Math.min(winTotal, loseTotal);
+      let remWin = matched, remLose = matched;
+
+      const evaluated = state.entries.map(e => {
+        let matchedAmt = 0, excessAmt = 0;
+        if (e.side === 'WIN') {
+          matchedAmt = Math.min(e.amount, remWin);
+          remWin -= matchedAmt;
+          excessAmt = +(e.amount - matchedAmt).toFixed(2);
+        } else {
+          matchedAmt = Math.min(e.amount, remLose);
+          remLose -= matchedAmt;
+          excessAmt = +(e.amount - matchedAmt).toFixed(2);
         }
-      } catch (e) {
-        syncChannel = null;
-      }
-
-      const defaultState = {
-        matchNumber: 1,
-        unit: '🥖',
-        multiplier: 1.8,
-        soundEnabled: true,
-        panicLocked: false,
-        locks: { GANO: false, PIERDO: false },
-        formSide: 'GANO',
-        filterTab: 'ALL',
-        result: null, // null | 'GANO' | 'PIERDO'
-        entries: [], // { id, time, name, phone, side, amount, late, paidOut, refunded }
-        overlayBg: 'TRANSLUCENT' // 'TRANSLUCENT' | 'GREEN' | 'BLUE'
-      };
-
-      let state = loadState();
-      let historyList = loadHistory();
-      let overlayForceActive = isOverlayParam;
-      let toolbarTimer = null;
-      let pendingConfirmCallback = null;
-
-      // -------------------- PERSISTENCIA --------------------
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return JSON.parse(JSON.stringify(defaultState));
-          const parsed = JSON.parse(raw);
-          return {
-            ...defaultState,
-            ...parsed,
-            locks: { ...defaultState.locks, ...(parsed.locks || {}) },
-            entries: Array.isArray(parsed.entries) ? parsed.entries : []
-          };
-        } catch (e) {
-          return JSON.parse(JSON.stringify(defaultState));
-        }
-      }
-
-      function loadHistory() {
-        try {
-          const raw = localStorage.getItem(HISTORY_KEY);
-          return raw ? JSON.parse(raw) : [];
-        } catch (e) {
-          return [];
-        }
-      }
-
-      function saveState(broadcast = true) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          if (broadcast && syncChannel) {
-            syncChannel.postMessage({ type: 'STATE_UPDATE', payload: state });
-          }
-        } catch (e) {
-          console.error('Error guardando estado:', e);
-        }
-      }
-
-      function saveHistory() {
-        try {
-          localStorage.setItem(HISTORY_KEY, JSON.stringify(historyList));
-        } catch (e) {
-          console.error('Error guardando historial:', e);
-        }
-      }
-
-      if (syncChannel) {
-        syncChannel.onmessage = function (ev) {
-          if (ev.data && ev.data.type === 'STATE_UPDATE' && ev.data.payload) {
-            const localBg = state.overlayBg;
-            state = { ...defaultState, ...ev.data.payload, overlayBg: localBg };
-            renderAll();
-          }
-        };
-      }
-
-      window.addEventListener('storage', function (ev) {
-        if (ev.key === STORAGE_KEY && ev.newValue) {
-          try {
-            const parsed = JSON.parse(ev.newValue);
-            const localBg = state.overlayBg;
-            state = { ...defaultState, ...parsed, overlayBg: localBg };
-            renderAll();
-          } catch (e) {
-            console.error('Error sincronizando storage:', e);
-          }
-        }
+        return { ...e, matchedAmt: +matchedAmt.toFixed(2), excessAmt };
       });
 
-      // -------------------- UTILIDADES --------------------
-      function round2(n) {
-        return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+      const profit = +(matched * (2 - state.mult)).toFixed(2);
+      return { winTotal, loseTotal, matched, profit, evaluated };
+    }
+
+    function getOverlayPayload() {
+      const { winTotal, loseTotal } = computeFIFO();
+      const total = winTotal + loseTotal;
+      const winPct = total === 0 ? 50 : Math.round((winTotal / total) * 100);
+      const losePct = total === 0 ? 50 : 100 - winPct;
+      const diff = +Math.abs(winTotal - loseTotal).toFixed(2);
+      const needSide = winTotal < loseTotal ? 'GANO' : (loseTotal < winTotal ? 'PIERDO' : null);
+
+      return {
+        matchNum: state.matchNum,
+        mult: state.mult,
+        panic: state.panic,
+        lockWin: state.lockWin,
+        lockLose: state.lockLose,
+        winPct,
+        losePct,
+        diff,
+        needSide
+      };
+    }
+
+    function renderOverlay(data) {
+      document.getElementById('ovMatchNum').textContent = '#' + data.matchNum;
+      document.getElementById('ovMult').textContent = data.mult.toFixed(1);
+      document.getElementById('ovWinPct').textContent = data.winPct + '%';
+      document.getElementById('ovLosePct').textContent = data.losePct + '%';
+      document.getElementById('ovBarWin').style.width = data.winPct + '%';
+      document.getElementById('ovBarLose').style.width = data.losePct + '%';
+
+      const wSt = document.getElementById('ovWinState');
+      const lSt = document.getElementById('ovLoseState');
+      const winClosed = data.panic || data.lockWin;
+      const loseClosed = data.panic || data.lockLose;
+
+      wSt.textContent = winClosed ? 'CERRADO' : 'ABIERTO';
+      wSt.className = 'ov-side-state ' + (winClosed ? 'st-closed' : 'st-open');
+      lSt.textContent = loseClosed ? 'CERRADO' : 'ABIERTO';
+      lSt.className = 'ov-side-state ' + (loseClosed ? 'st-closed' : 'st-open');
+
+      const banner = document.getElementById('ovBanner');
+      const wrap = document.getElementById('ovWrapper');
+      wrap.classList.toggle('panic-active', data.panic);
+
+      if (data.panic || (data.lockWin && data.lockLose)) {
+        banner.className = 'ov-banner panic';
+        banner.textContent = '⛔ DINÁMICA CERRADA — NO ENVIAR MÁS';
+      } else if (data.lockWin) {
+        banner.className = 'ov-banner need';
+        banner.textContent = '🔒 GANO CERRADO • SOLO SE RECIBE PIERDO';
+      } else if (data.lockLose) {
+        banner.className = 'ov-banner need';
+        banner.textContent = '🔒 PIERDO CERRADO • SOLO SE RECIBE GANO';
+      } else if (data.needSide && data.diff > 0) {
+        banner.className = 'ov-banner need';
+        banner.textContent = `⚡ FALTAN 🥖 ${data.diff.toFixed(2)} EN ${data.needSide} PARA EQUILIBRAR`;
+      } else {
+        banner.className = 'ov-banner open';
+        banner.textContent = '🟢 DINÁMICA ABIERTA — ENVÍA TUS PANES';
+      }
+    }
+
+    function broadcastState() {
+      const payload = getOverlayPayload();
+      localStorage.setItem('dota_ov_sync', JSON.stringify(payload));
+      if (conn && conn.open) {
+        conn.send({ type: 'SYNC', payload });
+      }
+    }
+
+    function renderAdmin() {
+      const { winTotal, loseTotal, matched, profit, evaluated } = computeFIFO();
+      document.getElementById('uiMatchNum').textContent = state.matchNum;
+      document.getElementById('kpiWin').textContent = '🥖 ' + winTotal.toFixed(2);
+      document.getElementById('kpiLose').textContent = '🥖 ' + loseTotal.toFixed(2);
+      document.getElementById('kpiMatched').textContent = '🥖 ' + matched.toFixed(2);
+      document.getElementById('kpiProfit').textContent = '🥖 ' + profit.toFixed(2);
+      document.getElementById('dayProfit').textContent = '🥖 ' + (state.dayProfit + profit).toFixed(2);
+
+      const pBtn = document.getElementById('panicBtn');
+      if (state.panic) {
+        pBtn.textContent = '🟢 REABRIR DINÁMICA EN EL STREAM (F2)';
+        pBtn.classList.add('is-closed');
+      } else {
+        pBtn.textContent = '⛔ PARAR TODO / DINÁMICA CERRADA (F2)';
+        pBtn.classList.remove('is-closed');
       }
 
-      function fmt(val) {
-        return `${state.unit} ${round2(val || 0).toFixed(2)}`;
-      }
+      document.getElementById('lblLockWin').textContent = state.lockWin ? '🔒 Cerrado en stream' : 'Recibiendo panes';
+      document.getElementById('lblLockWin').style.color = state.lockWin ? '#f87171' : '#34d399';
+      document.getElementById('btnLockWin').textContent = state.lockWin ? '🔒 Abrir' : '🔓 Cerrar';
 
-      function escapeHtml(str) {
-        return String(str ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#039;');
-      }
+      document.getElementById('lblLockLose').textContent = state.lockLose ? '🔒 Cerrado en stream' : 'Recibiendo panes';
+      document.getElementById('lblLockLose').style.color = state.lockLose ? '#f87171' : '#34d399';
+      document.getElementById('btnLockLose').textContent = state.lockLose ? '🔒 Abrir' : '🔓 Cerrar';
 
-      function showToast(msg, type = 'success') {
-        const container = document.getElementById('toast-container');
-        if (!container) return;
-        const colors = {
-          success: 'bg-emerald-600 text-white border-emerald-400',
-          warning: 'bg-amber-500 text-slate-950 border-amber-300',
-          error: 'bg-rose-600 text-white border-rose-400',
-          info: 'bg-slate-800 text-white border-slate-600'
-        };
-        const el = document.createElement('div');
-        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
-        el.textContent = msg;
-        container.appendChild(el);
-        setTimeout(() => {
-          el.style.opacity = '0';
-          el.style.transform = 'translateY(8px)';
-          setTimeout(() => el.remove(), 300);
-        }, 2500);
-      }
+      const excessList = evaluated.filter(e => e.excessAmt > 0);
+      document.getElementById('cntAll').textContent = evaluated.length;
+      document.getElementById('cntExcess').textContent = excessList.length;
 
-      window.copyText = function (text, label) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand('copy');
-          showToast(`📋 ${label || 'Copiado'}`, 'success');
-        } catch (e) {
-          showToast('No se pudo copiar', 'error');
+      const list = currentFilter === 'EXCESS' ? excessList : evaluated;
+      const tbody = document.getElementById('entriesBody');
+      tbody.innerHTML = list.length ? list.map(e => `
+        <tr>
+          <td>${e.time}</td>
+          <td>
+            <strong>${e.user}</strong><br>
+            <span style="font-size:11px; color:#94a3b8;">${e.phone || 'Sin cel'}</span>
+            ${e.phone ? `<button class="btn btn-ghost btn-sm" style="padding:2px 6px; margin-left:4px;" onclick="copyText('${e.phone}')">📋</button>` : ''}
+          </td>
+          <td><span class="badge ${e.side === 'WIN' ? 'b-win' : 'b-lose'}">${e.side === 'WIN' ? 'GANO' : 'PIERDO'}</span></td>
+          <td><strong>🥖 ${e.amount.toFixed(2)}</strong></td>
+          <td>
+            ${e.matchedAmt > 0 ? `<span class="badge b-match">Calzado: ${e.matchedAmt}</span> ` : ''}
+            ${e.excessAmt > 0 ? `<span class="badge b-excess">Devolver: ${e.excessAmt}</span>` : ''}
+          </td>
+          <td><button class="btn btn-red btn-sm" onclick="removeEntry('${e.id}')">✕</button></td>
+        </tr>
+      `).join('') : `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:18px;">Sin registros aún en esta partida</td></tr>`;
+
+      saveLocal();
+      broadcastState();
+    }
+
+    function addQuick(val) {
+      const inp = document.getElementById('inAmount');
+      inp.value = (+inp.value || 0) + val;
+    }
+
+    function fillDiff() {
+      const { winTotal, loseTotal } = computeFIFO();
+      const diff = Math.abs(winTotal - loseTotal);
+      if (diff <= 0) return showToast('Ya está perfectamente equilibrado');
+      document.getElementById('inSide').value = winTotal < loseTotal ? 'WIN' : 'LOSE';
+      document.getElementById('inAmount').value = diff.toFixed(2);
+    }
+
+    function addEntry() {
+      const user = document.getElementById('inUser').value.trim() || ('Viewer #' + (state.entries.length + 1));
+      const phone = document.getElementById('inPhone').value.trim();
+      const side = document.getElementById('inSide').value;
+      const amount = parseFloat(document.getElementById('inAmount').value);
+      if (!amount || amount <= 0) return showToast('Ingresa una cantidad válida de panes');
+
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 8);
+      state.entries.push({ id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), time, user, phone, side, amount });
+
+      document.getElementById('inUser').value = '';
+      document.getElementById('inPhone').value = '';
+      document.getElementById('inAmount').value = '';
+      renderAdmin();
+      showToast('✅ Registrado y enviado al stream');
+    }
+
+    function removeEntry(id) {
+      state.entries = state.entries.filter(e => e.id !== id);
+      renderAdmin();
+    }
+
+    function togglePanic() {
+      state.panic = !state.panic;
+      renderAdmin();
+      showToast(state.panic ? '⛔ STREAM CERRADO AL INSTANTE' : '🟢 STREAM REABIERTO');
+    }
+
+    function toggleLock(side) {
+      if (side === 'WIN') state.lockWin = !state.lockWin;
+      else state.lockLose = !state.lockLose;
+      renderAdmin();
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      document.getElementById('tabAll').className = 'btn btn-sm ' + (f === 'ALL' ? 'btn-blue' : 'btn-ghost');
+      document.getElementById('tabExcess').className = 'btn btn-sm ' + (f === 'EXCESS' ? 'btn-amber' : 'btn-ghost');
+      renderAdmin();
+    }
+
+    function settleMatch(winnerSide) {
+      const { evaluated, profit } = computeFIFO();
+      const box = document.getElementById('settleResult');
+      if (!evaluated.length) return showToast('No hay registros para liquidar');
+
+      const payouts = [];
+      evaluated.forEach(e => {
+        let totalPay = 0;
+        let reason = [];
+        if (e.side === winnerSide && e.matchedAmt > 0) {
+          const prize = +(e.matchedAmt * state.mult).toFixed(2);
+          totalPay += prize;
+          reason.push(`Premio: 🥖 ${prize}`);
         }
-        document.body.removeChild(ta);
-      };
-
-      function openConfirm(title, message, onYes) {
-        document.getElementById('modal-title').textContent = title;
-        document.getElementById('modal-message').textContent = message;
-        pendingConfirmCallback = onYes;
-        const modal = document.getElementById('confirm-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeConfirm() {
-        const modal = document.getElementById('confirm-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        pendingConfirmCallback = null;
-      }
-
-      function playBeep(mode) {
-        if (!state.soundEnabled) return;
-        try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtx) return;
-          const ctx = new AudioCtx();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          if (mode === 'panic') {
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(520, ctx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(240, ctx.currentTime + 0.28);
-            gain.gain.setValueAtTime(0.18, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-            osc.start();
-            osc.stop(ctx.currentTime + 0.31);
-          } else {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(660, ctx.currentTime);
-            gain.gain.setValueAtTime(0.1, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.14);
-            osc.start();
-            osc.stop(ctx.currentTime + 0.15);
-          }
-        } catch (e) {
-          // Ignorar bloqueo de autoplay de audio
+        if (e.excessAmt > 0) {
+          totalPay += e.excessAmt;
+          reason.push(`Devolución: 🥖 ${e.excessAmt}`);
         }
-      }
-
-      // -------------------- MOTOR FIFO --------------------
-      function calculateFifo() {
-        let ganoEligible = 0;
-        let pierdoEligible = 0;
-
-        state.entries.forEach(item => {
-          if (!item.late) {
-            if (item.side === 'GANO') ganoEligible = round2(ganoEligible + item.amount);
-            else pierdoEligible = round2(pierdoEligible + item.amount);
-          }
-        });
-
-        const matchedVolume = Math.min(ganoEligible, pierdoEligible);
-        const totalMatchedPot = round2(matchedVolume * 2);
-        const mult = Number(state.multiplier) || 1.8;
-        const netCommission = round2(totalMatchedPot - (matchedVolume * mult));
-        const diff = round2(ganoEligible - pierdoEligible); // >0 sobra GANO (falta PIERDO), <0 sobra PIERDO (falta GANO)
-
-        let remGano = matchedVolume;
-        let remPierdo = matchedVolume;
-
-        const evaluated = state.entries.map(item => {
-          if (item.late) {
-            return {
-              ...item,
-              matchedAmount: 0,
-              refundAmount: item.amount,
-              fifoStatus: 'EXCESS'
-            };
-          }
-
-          let matchedAmount = 0;
-          let refundAmount = 0;
-          let fifoStatus = 'EXCESS';
-
-          if (item.side === 'GANO') {
-            if (remGano > 0) {
-              if (item.amount <= remGano) {
-                matchedAmount = item.amount;
-                fifoStatus = 'MATCHED';
-                remGano = round2(remGano - item.amount);
-              } else {
-                matchedAmount = remGano;
-                refundAmount = round2(item.amount - remGano);
-                fifoStatus = 'PARTIAL';
-                remGano = 0;
-              }
-            } else {
-              refundAmount = item.amount;
-              fifoStatus = 'EXCESS';
-            }
-          } else {
-            if (remPierdo > 0) {
-              if (item.amount <= remPierdo) {
-                matchedAmount = item.amount;
-                fifoStatus = 'MATCHED';
-                remPierdo = round2(remPierdo - item.amount);
-              } else {
-                matchedAmount = remPierdo;
-                refundAmount = round2(item.amount - remPierdo);
-                fifoStatus = 'PARTIAL';
-                remPierdo = 0;
-              }
-            } else {
-              refundAmount = item.amount;
-              fifoStatus = 'EXCESS';
-            }
-          }
-
-          return {
-            ...item,
-            matchedAmount,
-            refundAmount,
-            fifoStatus
-          };
-        });
-
-        const totalIn = round2(evaluated.reduce((acc, x) => acc + x.amount, 0));
-        const totalRefunds = round2(evaluated.reduce((acc, x) => acc + x.refundAmount, 0));
-        const totalPayouts = state.result
-          ? round2(evaluated.filter(x => x.side === state.result && x.matchedAmount > 0).reduce((acc, x) => acc + (x.matchedAmount * mult), 0))
-          : 0;
-
-        return {
-          ganoEligible,
-          pierdoEligible,
-          matchedVolume,
-          totalMatchedPot,
-          netCommission,
-          diff,
-          evaluated,
-          totalIn,
-          totalRefunds,
-          totalPayouts
-        };
-      }
-
-      // -------------------- ACCIONES PÚBLICAS (WINDOW) --------------------
-      window.toggleSound = function () {
-        state.soundEnabled = !state.soundEnabled;
-        saveState();
-        renderAll();
-      };
-
-      window.togglePanicStop = function () {
-        state.panicLocked = !state.panicLocked;
-        if (state.panicLocked) {
-          state.locks.GANO = true;
-          state.locks.PIERDO = true;
-          playBeep('panic');
-          showToast('⛔ DINÁMICA DETENIDA — Nadie debe enviar más panes', 'error');
-        } else {
-          state.locks.GANO = false;
-          state.locks.PIERDO = false;
-          playBeep('ok');
-          showToast('🟢 DINÁMICA REABIERTA', 'success');
-        }
-        saveState();
-        renderAll();
-      };
-
-      window.toggleSideLock = function (side) {
-        state.locks[side] = !state.locks[side];
-        if (!state.locks.GANO && !state.locks.PIERDO) {
-          state.panicLocked = false;
-        } else if (state.locks.GANO && state.locks.PIERDO) {
-          state.panicLocked = true;
-        }
-        saveState();
-        renderAll();
-        showToast(state.locks[side] ? `🔒 Lado ${side} cerrado` : `🔓 Lado ${side} abierto`, state.locks[side] ? 'warning' : 'success');
-      };
-
-      window.selectFormSide = function (side) {
-        state.formSide = side;
-        saveState();
-        renderFormState();
-      };
-
-      window.addQuickAmount = function (val) {
-        const input = document.getElementById('bet-amount');
-        const current = parseFloat(input.value) || 0;
-        input.value = round2(current + val);
-        input.focus();
-      };
-
-      window.fillExactBalance = function () {
-        const calc = calculateFifo();
-        const absDiff = Math.abs(calc.diff);
-        if (absDiff <= 0) return;
-        state.formSide = calc.diff > 0 ? 'PIERDO' : 'GANO';
-        const input = document.getElementById('bet-amount');
-        input.value = absDiff;
-        saveState();
-        renderFormState();
-        input.focus();
-      };
-
-      window.setFilterTab = function (tab) {
-        state.filterTab = tab;
-        saveState();
-        renderAll();
-      };
-
-      window.deleteEntry = function (id) {
-        openConfirm('Eliminar registro', '¿Eliminar esta entrada? El cálculo FIFO se ajustará automáticamente.', function () {
-          state.entries = state.entries.filter(x => x.id !== id);
-          saveState();
-          renderAll();
-          showToast('Registro eliminado', 'info');
-        });
-      };
-
-      window.setMatchResult = function (res) {
-        state.result = res;
-        state.panicLocked = true;
-        state.locks.GANO = true;
-        state.locks.PIERDO = true;
-        saveState();
-        renderAll();
-        showToast(res === 'GANO' ? '🏆 Resultado: GANÓ LA PARTIDA' : '💀 Resultado: PERDIÓ LA PARTIDA', 'info');
-      };
-
-      window.toggleCheckStatus = function (id, kind) {
-        const item = state.entries.find(x => x.id === id);
-        if (!item) return;
-        if (kind === 'PAYOUT') item.paidOut = !item.paidOut;
-        if (kind === 'REFUND') item.refunded = !item.refunded;
-        saveState();
-        renderAll();
-      };
-
-      window.resetCurrentMatch = function () {
-        openConfirm('Reiniciar partida', 'Se borrarán los registros actuales sin guardar en historial. ¿Continuar?', function () {
-          state.entries = [];
-          state.result = null;
-          state.panicLocked = false;
-          state.locks = { GANO: false, PIERDO: false };
-          saveState();
-          renderAll();
-          showToast('🔄 Partida reiniciada', 'info');
-        });
-      };
-
-      window.archiveAndNewMatch = function () {
-        const calc = calculateFifo();
-        if (state.entries.length === 0) {
-          showToast('No hay registros para guardar', 'warning');
-          return;
-        }
-        const now = new Date();
-        const dateLabel = now.toLocaleDateString('es-PE') + ' ' + now.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-        historyList.unshift({
-          id: Date.now().toString(36),
-          matchNumber: state.matchNumber,
-          date: dateLabel,
-          unit: state.unit,
-          multiplier: state.multiplier,
-          result: state.result || 'SIN DEFINIR',
-          matchedVolume: calc.matchedVolume,
-          netCommission: calc.netCommission,
-          entries: calc.evaluated
-        });
-        saveHistory();
-
-        state.matchNumber = (state.matchNumber || 1) + 1;
-        state.entries = [];
-        state.result = null;
-        state.panicLocked = false;
-        state.locks = { GANO: false, PIERDO: false };
-        saveState();
-        renderAll();
-        showToast(`💾 Guardado en historial. Lista Partida #${state.matchNumber}`, 'success');
-      };
-
-      window.copyWhatsAppSummary = function () {
-        const calc = calculateFifo();
-        const resLabel = state.result === 'GANO' ? '🏆 GANÓ LA PARTIDA' : '💀 PERDIÓ LA PARTIDA';
-        const winners = calc.evaluated.filter(x => x.side === state.result && x.matchedAmount > 0);
-        const refunds = calc.evaluated.filter(x => x.refundAmount > 0);
-
-        let txt = `⚔️ *RESUMEN PARTIDA #${state.matchNumber} — DOTA 2*\n`;
-        txt += `Resultado: *${resLabel}* (${state.multiplier}x)\n`;
-        txt += `--------------------------------\n`;
-        if (winners.length > 0) {
-          txt += `✅ *RECOMPENSAS ENTREGADAS:*\n`;
-          winners.forEach(w => {
-            const prize = round2(w.matchedAmount * state.multiplier);
-            txt += `• ${w.name}: ${fmt(prize)} ${w.paidOut ? '✅' : '⏳'}\n`;
-          });
-        }
-        if (refunds.length > 0) {
-          txt += `\n↩️ *DEVOLUCIONES (EXCEDENTE / FUERA DE HORA):*\n`;
-          refunds.forEach(r => {
-            txt += `• ${r.name}: ${fmt(r.refundAmount)} ${r.refunded ? '✅' : '⏳'}\n`;
-          });
-        }
-        window.copyText(txt, 'Resumen WhatsApp copiado');
-      };
-
-      // -------------------- EXPORTAR EXCEL / CSV --------------------
-      function downloadCsv(rows, filename) {
-        const content = '\uFEFF' + rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-        const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-      }
-
-      window.exportCurrentCSV = function () {
-        const calc = calculateFifo();
-        if (calc.evaluated.length === 0) {
-          showToast('No hay registros para descargar', 'warning');
-          return;
-        }
-        const rows = [['Partida', 'Hora', 'Usuario', 'Celular', 'Lado', 'Enviado', 'Calzado', 'Devolver', 'Estado FIFO', 'Resultado', 'Pago 1.8x', 'Pagado', 'Devuelto']];
-        const mult = Number(state.multiplier) || 1.8;
-        calc.evaluated.forEach(x => {
-          const payout = (state.result === x.side && x.matchedAmount > 0) ? round2(x.matchedAmount * mult) : 0;
-          rows.push([
-            state.matchNumber,
-            x.time,
-            x.name,
-            x.phone || '-',
-            x.side,
-            x.amount.toFixed(2),
-            x.matchedAmount.toFixed(2),
-            x.refundAmount.toFixed(2),
-            x.fifoStatus,
-            state.result || 'EN_CURSO',
-            payout.toFixed(2),
-            x.paidOut ? 'SI' : 'NO',
-            x.refunded ? 'SI' : 'NO'
-          ]);
-        });
-        downloadCsv(rows, `Dota2_Partida_${state.matchNumber}.csv`);
-        showToast('📥 Backup Excel/CSV descargado', 'success');
-      };
-
-      window.exportAllHistoryCSV = function () {
-        if (historyList.length === 0) {
-          showToast('El historial está vacío', 'warning');
-          return;
-        }
-        const rows = [['Partida', 'Fecha', 'Hora', 'Usuario', 'Celular', 'Lado', 'Enviado', 'Calzado', 'Devolver', 'Estado FIFO', 'Resultado', 'Pago']];
-        historyList.forEach(m => {
-          const mult = Number(m.multiplier) || 1.8;
-          (m.entries || []).forEach(x => {
-            const payout = (m.result === x.side && x.matchedAmount > 0) ? round2(x.matchedAmount * mult) : 0;
-            rows.push([
-              m.matchNumber,
-              m.date,
-              x.time,
-              x.name,
-              x.phone || '-',
-              x.side,
-              Number(x.amount).toFixed(2),
-              Number(x.matchedAmount).toFixed(2),
-              Number(x.refundAmount).toFixed(2),
-              x.fifoStatus,
-              m.result,
-              payout.toFixed(2)
-            ]);
-          });
-        });
-        downloadCsv(rows, `Dota2_Historial_Completo.csv`);
-        showToast('📥 Historial exportado a CSV', 'success');
-      };
-
-      // -------------------- OVERLAY WINDOW --------------------
-      window.openOverlayWindow = function () {
-        saveState();
-        const baseUrl = window.location.href.split('?')[0];
-        const win = window.open(`${baseUrl}?overlay=1`, 'Dota2OverlayWindow', 'width=760,height=430,menubar=no,toolbar=no,location=no,status=no');
-        if (!win) {
-          overlayForceActive = true;
-          renderViewMode();
-          showToast('🪟 Overlay activado en esta ventana', 'info');
-        } else {
-          showToast('🪟 Ventana Overlay abierta y sincronizada', 'success');
-        }
-      };
-
-      window.closeOverlayView = function () {
-        if (isOverlayParam) {
-          window.close();
-        } else {
-          overlayForceActive = false;
-          renderViewMode();
-        }
-      };
-
-      window.setOverlayBg = function (bg) {
-        state.overlayBg = bg;
-        renderOverlayBg();
-      };
-
-      function resetToolbarHideTimer() {
-        const tb = document.getElementById('overlay-toolbar');
-        if (!tb) return;
-        tb.classList.remove('toolbar-hidden');
-        clearTimeout(toolbarTimer);
-        toolbarTimer = setTimeout(() => {
-          if (overlayForceActive) tb.classList.add('toolbar-hidden');
-        }, 3000);
-      }
-
-      document.addEventListener('mousemove', function () {
-        if (overlayForceActive) resetToolbarHideTimer();
+        if (totalPay > 0) payouts.push({ ...e, totalPay: +totalPay.toFixed(2), reason: reason.join(' + ') });
       });
 
-      // -------------------- HISTORIAL MODAL --------------------
-      window.openHistoryModal = function () {
-        document.getElementById('hist-total-matches').textContent = historyList.length;
-        const totVol = round2(historyList.reduce((acc, m) => acc + (m.matchedVolume || 0), 0));
-        const totComm = round2(historyList.reduce((acc, m) => acc + (m.netCommission || 0), 0));
-        document.getElementById('hist-total-volume').textContent = fmt(totVol);
-        document.getElementById('hist-total-commission').textContent = fmt(totComm);
-
-        const listEl = document.getElementById('history-list');
-        if (historyList.length === 0) {
-          listEl.innerHTML = '<div class="py-10 text-center text-slate-500 text-sm">No hay partidas guardadas en el historial todavía.</div>';
-        } else {
-          listEl.innerHTML = historyList.map(m => `
-            <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="font-mono font-black text-white text-sm">Partida #${m.matchNumber}</span>
-                  <span class="text-xs text-slate-400">• ${escapeHtml(m.date)}</span>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-black ${m.result === 'GANO' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${escapeHtml(m.result)}</span>
-                </div>
-                <div class="text-xs text-slate-400 mt-1">
-                  Calzado: <strong class="text-sky-300 font-mono">${m.unit} ${Number(m.matchedVolume).toFixed(2)}</strong> •
-                  Comisión: <strong class="text-amber-400 font-mono">${m.unit} ${Number(m.netCommission).toFixed(2)}</strong>
-                </div>
+      box.innerHTML = `
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:12px;">
+          <div style="font-weight:900; color:#34d399; margin-bottom:8px;">
+            Resultado: ${winnerSide === 'WIN' ? '🏆 GANÓ' : '💀 PERDIÓ'} • Tu ganancia neta: 🥖 ${profit.toFixed(2)}
+          </div>
+          ${payouts.length ? payouts.map(p => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:13px;">
+              <div><strong>${p.user}</strong> (${p.phone || 'Sin cel'})<br><span style="font-size:11px; color:var(--muted);">${p.reason}</span></div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <strong style="color:#fbbf24;">🥖 ${p.totalPay.toFixed(2)}</strong>
+                ${p.phone ? `<button class="btn btn-blue btn-sm" onclick="copyText('${p.phone}')">Copiar N°</button>` : ''}
               </div>
             </div>
-          `).join('');
-        }
+          `).join('') : '<div style="font-size:12px; color:var(--muted);">Nadie recibe pago en esta partida.</div>'}
+        </div>
+      `;
+    }
 
-        const modal = document.getElementById('history-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      };
+    function nextMatch() {
+      const { profit } = computeFIFO();
+      state.dayProfit = +(state.dayProfit + profit).toFixed(2);
+      state.history.push({ matchNum: state.matchNum, date: new Date().toLocaleString(), entries: state.entries, profit });
+      state.matchNum += 1;
+      state.entries = [];
+      state.panic = false;
+      state.lockWin = false;
+      state.lockLose = false;
+      document.getElementById('settleResult').innerHTML = '';
+      renderAdmin();
+      showToast('💾 Guardado. Listo para Partida #' + state.matchNum);
+    }
 
-      window.closeHistoryModal = function () {
-        const modal = document.getElementById('history-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      };
+    function exportCSV() {
+      const { evaluated } = computeFIFO();
+      if (!evaluated.length) return showToast('No hay datos para exportar');
+      let csv = 'Partida,Hora,Usuario,Celular,Lado,Monto_Panes,Calzado,Excedente_Devolver\n';
+      evaluated.forEach(e => {
+        csv += `${state.matchNum},${e.time},"${e.user}","${e.phone}",${e.side},${e.amount},${e.matchedAmt},${e.excessAmt}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `panaderia_dota_partida_${state.matchNum}.csv`;
+      a.click();
+    }
 
-      window.clearHistory = function () {
-        openConfirm('Borrar historial', '¿Seguro que deseas borrar todas las partidas guardadas?', function () {
-          historyList = [];
-          saveHistory();
-          window.openHistoryModal();
-          renderAll();
-          showToast('Historial limpio', 'info');
+    function copyText(txt) {
+      navigator.clipboard.writeText(txt);
+      showToast('📋 Copiado: ' + txt);
+    }
+
+    function getBaseUrl() {
+      return window.location.origin + window.location.pathname;
+    }
+
+    function copyOverlayLink() {
+      const url = `${getBaseUrl()}?overlay=1&sala=${roomCode}`;
+      navigator.clipboard.writeText(url);
+      showToast('📋 Link Overlay copiado para TikTok LIVE Studio');
+    }
+
+    function openLocalOverlay() {
+      window.open(`${getBaseUrl()}?overlay=1&sala=${roomCode}`, '_blank', 'width=540,height=260');
+    }
+
+    function toggleOvBg(mode) {
+      document.getElementById('ovWrapper').classList.toggle('chroma', mode === 'chroma');
+    }
+
+    /* CONEXIÓN REMOTA PEERJS (PC STREAM = HOST | CELULAR = CLIENTE) */
+    function initOverlayHost() {
+      const hostId = 'dota-pan-sala-' + roomCode;
+      const statusEl = document.getElementById('ovConnStatus');
+      peer = new Peer(hostId);
+
+      peer.on('open', () => {
+        statusEl.textContent = '🟢 Sala ' + roomCode + ' lista';
+        statusEl.style.color = '#34d399';
+      });
+
+      peer.on('connection', c => {
+        hostConns.push(c);
+        statusEl.textContent = '🟢 Celular Admin Conectado';
+        c.on('data', msg => {
+          if (msg && msg.type === 'SYNC') renderOverlay(msg.payload);
         });
-      };
+      });
 
-      // -------------------- RENDERIZADO UI --------------------
-      function renderOverlayBg() {
-        const ov = document.getElementById('overlay-view');
-        const card = document.getElementById('ov-hud-card');
-        ov.classList.remove('chroma-green', 'chroma-blue', 'overlay-translucent');
-        document.body.style.backgroundColor = '#090d16';
-        card.style.backgroundColor = 'rgba(2, 6, 23, 0.92)';
+      peer.on('disconnected', () => {
+        statusEl.textContent = '🟡 Reconectando...';
+        setTimeout(() => peer && peer.reconnect(), 2000);
+      });
 
-        if (state.overlayBg === 'GREEN') {
-          ov.classList.add('chroma-green');
-          document.body.style.backgroundColor = '#00FF00';
-        } else if (state.overlayBg === 'BLUE') {
-          ov.classList.add('chroma-blue');
-          document.body.style.backgroundColor = '#0000FF';
-        } else {
-          ov.classList.add('overlay-translucent');
-          card.style.backgroundColor = 'rgba(9, 13, 22, 0.85)';
+      window.addEventListener('storage', e => {
+        if (e.key === 'dota_ov_sync' && e.newValue) {
+          renderOverlay(JSON.parse(e.newValue));
         }
-      }
+      });
+    }
 
-      function renderViewMode() {
-        const adminView = document.getElementById('admin-view');
-        const overlayView = document.getElementById('overlay-view');
-        if (overlayForceActive) {
-          adminView.classList.add('hidden');
-          overlayView.classList.remove('hidden');
-          overlayView.classList.add('flex');
-          renderOverlayBg();
-          resetToolbarHideTimer();
-        } else {
-          adminView.classList.remove('hidden');
-          overlayView.classList.add('hidden');
-          overlayView.classList.remove('flex');
-          document.body.style.backgroundColor = '#090d16';
-        }
-      }
+    function connectAdminClient() {
+      if (peer) peer.destroy();
+      const targetId = 'dota-pan-sala-' + roomCode;
+      const pill = document.getElementById('connPill');
+      const txt = document.getElementById('connText');
 
-      function renderFormState() {
-        document.getElementById('form-unit-prefix').textContent = state.unit;
-        const btnGano = document.getElementById('side-btn-gano');
-        const btnPierdo = document.getElementById('side-btn-pierdo');
+      pill.classList.remove('online');
+      txt.textContent = 'Buscando sala ' + roomCode + '...';
 
-        if (state.formSide === 'GANO') {
-          btnGano.className = 'py-3 rounded-xl font-extrabold text-sm border-2 transition flex items-center justify-center gap-1.5 bg-emerald-500/20 border-emerald-400 text-emerald-300';
-          btnPierdo.className = 'py-3 rounded-xl font-extrabold text-sm border-2 transition flex items-center justify-center gap-1.5 bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600';
-        } else {
-          btnPierdo.className = 'py-3 rounded-xl font-extrabold text-sm border-2 transition flex items-center justify-center gap-1.5 bg-rose-500/20 border-rose-400 text-rose-300';
-          btnGano.className = 'py-3 rounded-xl font-extrabold text-sm border-2 transition flex items-center justify-center gap-1.5 bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600';
-        }
-
-        const warn = document.getElementById('form-locked-warning');
-        if (state.panicLocked || state.locks[state.formSide]) {
-          warn.classList.remove('hidden');
-        } else {
-          warn.classList.add('hidden');
-        }
-      }
-
-      function renderAll() {
-        const calc = calculateFifo();
-
-        // Controles superiores
-        document.getElementById('unit-select').value = state.unit;
-        document.getElementById('multiplier-input').value = state.multiplier;
-        document.getElementById('match-number-badge').textContent = `Partida #${state.matchNumber}`;
-        document.getElementById('history-count-badge').textContent = historyList.length;
-        document.getElementById('btn-sound-toggle').textContent = state.soundEnabled ? '🔊 Sonido ON' : '🔇 Sonido OFF';
-
-        const isClosed = state.panicLocked || (state.locks.GANO && state.locks.PIERDO);
-        const headerBadge = document.getElementById('header-status-badge');
-        const panicBar = document.getElementById('panic-bar');
-        const btnPanic = document.getElementById('btn-panic');
-
-        if (isClosed) {
-          headerBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-rose-600 text-white';
-          headerBadge.textContent = '⛔ CERRADO';
-          panicBar.className = 'rounded-2xl p-3.5 bg-rose-950/90 border-2 border-rose-500 flex flex-col sm:flex-row items-center justify-between gap-3 transition-all animate-danger-pulse';
-          btnPanic.className = 'w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm sm:text-base tracking-wide shadow-lg transition shrink-0';
-          btnPanic.textContent = '🟢 REABRIR DINÁMICA (F2)';
-        } else {
-          headerBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-          headerBadge.textContent = '🟢 DINÁMICA ABIERTA';
-          panicBar.className = 'rounded-2xl p-3.5 bg-slate-950/90 border-2 border-rose-500/40 flex flex-col sm:flex-row items-center justify-between gap-3 transition-all';
-          btnPanic.className = 'w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-black text-sm sm:text-base tracking-wide shadow-lg border border-rose-400/50 transition shrink-0';
-          btnPanic.textContent = '⛔ PARAR TODO / CERRADO (F2)';
-        }
-
-        // Alerta Operativa Admin
-        const alertBox = document.getElementById('operational-alert');
-        const alertIcon = document.getElementById('alert-icon');
-        const alertTitle = document.getElementById('alert-title');
-        const alertSub = document.getElementById('alert-subtitle');
-        const alertBadge = document.getElementById('alert-badge');
-
-        if (isClosed) {
-          alertBox.className = 'rounded-2xl p-4 border-2 border-rose-500 bg-rose-600/20 text-rose-100 flex flex-col sm:flex-row items-center justify-between gap-3';
-          alertIcon.textContent = '⛔';
-          alertTitle.textContent = 'DINÁMICA CERRADA — NO ENVIAR MÁS';
-          alertSub.textContent = 'Cualquier nuevo ingreso irá automáticamente a la lista de devoluciones (1.0x).';
-          alertBadge.className = 'px-4 py-1.5 rounded-xl bg-rose-600 text-white font-mono font-black text-sm shrink-0';
-          alertBadge.textContent = 'CERRADO TOTAL';
-        } else if (calc.diff > 0) {
-          alertBox.className = 'rounded-2xl p-4 border-2 border-amber-500 bg-amber-500/15 text-amber-200 flex flex-col sm:flex-row items-center justify-between gap-3';
-          alertIcon.textContent = '⚠️';
-          alertTitle.textContent = `FALTAN ${fmt(calc.diff)} EN PIERDO PARA EQUILIBRAR`;
-          alertSub.textContent = 'Pide envíos a PIERDO o bloquea GANO temporalmente.';
-          alertBadge.className = 'px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-mono font-black text-sm shrink-0';
-          alertBadge.textContent = `FALTA ${fmt(calc.diff)} PIERDO`;
-        } else if (calc.diff < 0) {
-          alertBox.className = 'rounded-2xl p-4 border-2 border-amber-500 bg-amber-500/15 text-amber-200 flex flex-col sm:flex-row items-center justify-between gap-3';
-          alertIcon.textContent = '⚠️';
-          alertTitle.textContent = `FALTAN ${fmt(Math.abs(calc.diff))} EN GANO PARA EQUILIBRAR`;
-          alertSub.textContent = 'Pide envíos a GANO o bloquea PIERDO temporalmente.';
-          alertBadge.className = 'px-4 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-mono font-black text-sm shrink-0';
-          alertBadge.textContent = `FALTA ${fmt(Math.abs(calc.diff))} GANO`;
-        } else if (calc.matchedVolume > 0) {
-          alertBox.className = 'rounded-2xl p-4 border-2 border-emerald-500 bg-emerald-500/15 text-emerald-200 flex flex-col sm:flex-row items-center justify-between gap-3';
-          alertIcon.textContent = '✅';
-          alertTitle.textContent = 'EQUILIBRIO PERFECTO — RIESGO CERO';
-          alertSub.textContent = `Ambos lados calzados. Comisión asegurada: ${fmt(calc.netCommission)}.`;
-          alertBadge.className = 'px-4 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-mono font-black text-sm shrink-0';
-          alertBadge.textContent = '100% CALZADO';
-        } else {
-          alertBox.className = 'rounded-2xl p-4 border-2 border-slate-700 bg-slate-900/90 text-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3';
-          alertIcon.textContent = '🟢';
-          alertTitle.textContent = 'ESPERANDO REGISTROS — Libro listo para operar';
-          alertSub.textContent = 'Registra cada envío apenas caiga en tu cuenta.';
-          alertBadge.className = 'px-4 py-1.5 rounded-xl bg-slate-800 text-slate-300 font-mono font-extrabold text-sm shrink-0';
-          alertBadge.textContent = 'BALANCE: 0';
-        }
-
-        // KPIs Privados
-        document.getElementById('kpi-gano-total').textContent = fmt(calc.ganoEligible);
-        document.getElementById('kpi-gano-matched').textContent = fmt(calc.matchedVolume);
-        document.getElementById('kpi-gano-excess').textContent = calc.diff > 0 ? `Exceso: ${fmt(calc.diff)}` : '';
-
-        document.getElementById('kpi-pierdo-total').textContent = fmt(calc.pierdoEligible);
-        document.getElementById('kpi-pierdo-matched').textContent = fmt(calc.matchedVolume);
-        document.getElementById('kpi-pierdo-excess').textContent = calc.diff < 0 ? `Exceso: ${fmt(Math.abs(calc.diff))}` : '';
-
-        document.getElementById('kpi-matched-volume').textContent = fmt(calc.matchedVolume);
-        document.getElementById('kpi-total-pot').textContent = fmt(calc.totalMatchedPot);
-        document.getElementById('kpi-imbalance-tag').textContent = `Desbalance: ${fmt(Math.abs(calc.diff))}`;
-
-        document.getElementById('kpi-commission').textContent = fmt(calc.netCommission);
-        const commPct = round2((2 - state.multiplier) * 100);
-        document.getElementById('kpi-comm-rate').textContent = `${commPct}% lado perdedor`;
-
-        // Candados individuales
-        const lockGano = document.getElementById('btn-lock-gano');
-        lockGano.textContent = state.locks.GANO ? '🔒 Cerrado' : '🔓 Abierto';
-        lockGano.className = state.locks.GANO
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-rose-500/20 border-rose-500/50 text-rose-300 transition'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-emerald-500/15 border-emerald-500/30 text-emerald-300 transition';
-
-        const lockPierdo = document.getElementById('btn-lock-pierdo');
-        lockPierdo.textContent = state.locks.PIERDO ? '🔒 Cerrado' : '🔓 Abierto';
-        lockPierdo.className = state.locks.PIERDO
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-rose-500/20 border-rose-500/50 text-rose-300 transition'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-emerald-500/15 border-emerald-500/30 text-emerald-300 transition';
-
-        // Botón Empatar
-        const btnEmpatar = document.getElementById('btn-empatar');
-        if (Math.abs(calc.diff) > 0) {
-          btnEmpatar.classList.remove('hidden');
-          document.getElementById('btn-empatar-val').textContent = fmt(Math.abs(calc.diff));
-        } else {
-          btnEmpatar.classList.add('hidden');
-        }
-
-        renderFormState();
-        renderTable(calc.evaluated);
-        renderSettlement(calc);
-        renderOverlayHud(calc);
-      }
-
-      function renderTable(evaluated) {
-        const tbody = document.getElementById('fifo-table-body');
-        const empty = document.getElementById('empty-table-state');
-        const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
-
-        document.getElementById('entries-count-badge').textContent = evaluated.length;
-        const excessCount = evaluated.filter(x => x.refundAmount > 0).length;
-        document.getElementById('excess-count-badge').textContent = excessCount;
-
-        // Pestañas filtro
-        const tabs = { ALL: 'filter-tab-all', MATCHED: 'filter-tab-matched', EXCESS: 'filter-tab-excess' };
-        Object.keys(tabs).forEach(k => {
-          const btn = document.getElementById(tabs[k]);
-          if (state.filterTab === k) {
-            btn.className = k === 'EXCESS'
-              ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition bg-rose-600 text-white'
-              : 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition bg-emerald-600 text-white';
-          } else {
-            btn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition bg-slate-800 text-slate-300 hover:bg-slate-700';
-          }
+      peer = new Peer();
+      peer.on('open', () => {
+        conn = peer.connect(targetId, { reliable: true });
+        conn.on('open', () => {
+          pill.classList.add('online');
+          txt.textContent = 'Stream ' + roomCode + ' Conectado';
+          broadcastState();
+          showToast('🟢 Conectado en vivo al Overlay del Stream');
         });
-
-        let list = evaluated;
-        if (state.filterTab === 'MATCHED') list = list.filter(x => x.matchedAmount > 0);
-        if (state.filterTab === 'EXCESS') list = list.filter(x => x.refundAmount > 0);
-        if (query) {
-          list = list.filter(x => x.name.toLowerCase().includes(query) || (x.phone && x.phone.includes(query)));
-        }
-
-        if (list.length === 0) {
-          tbody.innerHTML = '';
-          empty.classList.remove('hidden');
-          return;
-        }
-
-        empty.classList.add('hidden');
-        tbody.innerHTML = list.map(item => {
-          const sideHtml = item.side === 'GANO'
-            ? '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-extrabold text-xs">GANO</span>'
-            : '<span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 font-extrabold text-xs">PIERDO</span>';
-
-          let badgeHtml = '';
-          if (item.fifoStatus === 'MATCHED') {
-            badgeHtml = '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">✅ CALZADO</span>';
-          } else if (item.fifoStatus === 'PARTIAL') {
-            badgeHtml = '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black">⚖️ PARCIAL</span>';
-          } else {
-            badgeHtml = '<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black">⚠️ Excedente / Devolver (1.0x)</span>';
-          }
-
-          const phoneBtn = item.phone
-            ? `<button type="button" onclick="copyText('${escapeHtml(item.phone)}', 'Celular ${escapeHtml(item.phone)} copiado')" class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-mono text-sky-400 hover:text-sky-300 bg-sky-500/10 px-1.5 py-0.5 rounded">📱 ${escapeHtml(item.phone)} 📋</button>`
-            : '<span class="block text-[10px] text-slate-500">Sin celular</span>';
-
-          return `
-            <tr class="hover:bg-slate-800/40 transition">
-              <td class="py-2.5 px-2 font-mono text-xs text-slate-400">${escapeHtml(item.time)}</td>
-              <td class="py-2.5 px-2">
-                <div class="font-bold text-white">${escapeHtml(item.name)}</div>
-                ${phoneBtn}
-              </td>
-              <td class="py-2.5 px-2">${sideHtml}</td>
-              <td class="py-2.5 px-2 text-right font-mono text-slate-300">${fmt(item.amount)}</td>
-              <td class="py-2.5 px-2 text-right font-mono font-bold ${item.matchedAmount > 0 ? 'text-emerald-400' : 'text-slate-600'}">${fmt(item.matchedAmount)}</td>
-              <td class="py-2.5 px-2 text-right font-mono font-bold ${item.refundAmount > 0 ? 'text-rose-400' : 'text-slate-600'}">${fmt(item.refundAmount)}</td>
-              <td class="py-2.5 px-2 text-center">${badgeHtml}</td>
-              <td class="py-2.5 px-2 text-center">
-                <button type="button" onclick="deleteEntry('${item.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition" title="Eliminar">🗑️</button>
-              </td>
-            </tr>
-          `;
-        }).join('');
-      }
-
-      function renderSettlement(calc) {
-        const details = document.getElementById('settlement-details');
-        const badge = document.getElementById('settlement-result-badge');
-
-        if (!state.result) {
-          details.classList.add('hidden');
-          badge.classList.add('hidden');
-          return;
-        }
-
-        details.classList.remove('hidden');
-        badge.classList.remove('hidden');
-        if (state.result === 'GANO') {
-          badge.className = 'px-3 py-0.5 rounded-full text-xs font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-          badge.textContent = '🏆 GANÓ LA PARTIDA';
-        } else {
-          badge.className = 'px-3 py-0.5 rounded-full text-xs font-black uppercase bg-rose-500/20 text-rose-300 border border-rose-500/40';
-          badge.textContent = '💀 PERDIÓ LA PARTIDA';
-        }
-
-        document.getElementById('settle-total-in').textContent = fmt(calc.totalIn);
-        document.getElementById('settle-total-payout').textContent = fmt(calc.totalPayouts);
-        document.getElementById('settle-total-refund').textContent = fmt(calc.totalRefunds);
-        document.getElementById('settle-net-profit').textContent = fmt(calc.netCommission);
-
-        const winners = calc.evaluated.filter(x => x.side === state.result && x.matchedAmount > 0);
-        const refunds = calc.evaluated.filter(x => x.refundAmount > 0);
-        const mult = Number(state.multiplier) || 1.8;
-
-        const totalTasks = winners.length + refunds.length;
-        const doneTasks = winners.filter(w => w.paidOut).length + refunds.filter(r => r.refunded).length;
-        const pct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 100;
-
-        document.getElementById('settle-progress-text').textContent = `${doneTasks} / ${totalTasks} (${pct}%)`;
-        document.getElementById('settle-progress-bar').style.width = `${pct}%`;
-
-        const winnersEl = document.getElementById('winners-checklist');
-        winnersEl.innerHTML = winners.length === 0
-          ? '<div class="text-xs text-slate-500 py-4 text-center">No hubo ganadores calzados.</div>'
-          : winners.map(w => {
-              const prize = round2(w.matchedAmount * mult);
-              const copyPayload = w.phone ? `${w.phone}` : `${w.name} - ${fmt(prize)}`;
-              return `
-                <div class="p-3 rounded-xl border ${w.paidOut ? 'bg-emerald-950/25 border-emerald-500/30 opacity-65' : 'bg-slate-900 border-slate-800'} flex items-center justify-between gap-2">
-                  <div>
-                    <div class="font-bold text-sm text-white ${w.paidOut ? 'line-through' : ''}">${escapeHtml(w.name)}</div>
-                    <div class="text-xs font-mono text-emerald-400 font-bold">Pagar: ${fmt(prize)} ${w.phone ? `• 📱 ${escapeHtml(w.phone)}` : ''}</div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button type="button" onclick="copyText('${escapeHtml(copyPayload)}', 'Dato copiado')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
-                      📋 Copiar
-                    </button>
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-bold text-slate-200">
-                      <input type="checkbox" ${w.paidOut ? 'checked' : ''} onchange="toggleCheckStatus('${w.id}', 'PAYOUT')" class="w-4 h-4 accent-emerald-500" />
-                      <span>Pagado</span>
-                    </label>
-                  </div>
-                </div>
-              `;
-            }).join('');
-
-        const refundsEl = document.getElementById('refunds-checklist');
-        refundsEl.innerHTML = refunds.length === 0
-          ? '<div class="text-xs text-slate-500 py-4 text-center">No hay excedentes ni envíos fuera de hora por devolver.</div>'
-          : refunds.map(r => {
-              const copyPayload = r.phone ? `${r.phone}` : `${r.name} - ${fmt(r.refundAmount)}`;
-              return `
-                <div class="p-3 rounded-xl border ${r.refunded ? 'bg-emerald-950/25 border-emerald-500/30 opacity-65' : 'bg-slate-900 border-slate-800'} flex items-center justify-between gap-2">
-                  <div>
-                    <div class="font-bold text-sm text-white ${r.refunded ? 'line-through' : ''}">${escapeHtml(r.name)}</div>
-                    <div class="text-xs font-mono text-rose-400 font-bold">Devolver: ${fmt(r.refundAmount)} ${r.phone ? `• 📱 ${escapeHtml(r.phone)}` : ''}</div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button type="button" onclick="copyText('${escapeHtml(copyPayload)}', 'Dato copiado')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">
-                      📋 Copiar
-                    </button>
-                    <label class="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-bold text-slate-200">
-                      <input type="checkbox" ${r.refunded ? 'checked' : ''} onchange="toggleCheckStatus('${r.id}', 'REFUND')" class="w-4 h-4 accent-emerald-500" />
-                      <span>Pagado</span>
-                    </label>
-                  </div>
-                </div>
-              `;
-            }).join('');
-      }
-
-      function renderOverlayHud(calc) {
-        document.getElementById('ov-multiplier').textContent = state.multiplier;
-
-        const sum = calc.ganoEligible + calc.pierdoEligible;
-        const ganoPct = sum > 0 ? Math.round((calc.ganoEligible / sum) * 100) : 50;
-        const pierdoPct = sum > 0 ? 100 - ganoPct : 50;
-
-        document.getElementById('ov-pct-gano').textContent = `${ganoPct}%`;
-        document.getElementById('ov-pct-pierdo').textContent = `${pierdoPct}%`;
-
-        const barGano = document.getElementById('ov-bar-gano');
-        const barPierdo = document.getElementById('ov-bar-pierdo');
-        barGano.style.width = `${ganoPct}%`;
-        barPierdo.style.width = `${pierdoPct}%`;
-        barGano.textContent = ganoPct >= 14 ? `${ganoPct}%` : '';
-        barPierdo.textContent = pierdoPct >= 14 ? `${pierdoPct}%` : '';
-
-        const isGlobalClosed = state.panicLocked;
-        const ganoClosed = isGlobalClosed || state.locks.GANO;
-        const pierdoClosed = isGlobalClosed || state.locks.PIERDO;
-
-        const stGano = document.getElementById('ov-status-gano');
-        stGano.textContent = ganoClosed ? '🔒 CERRADO' : '🔓 ABIERTO';
-        stGano.className = ganoClosed
-          ? 'px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black'
-          : 'px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black';
-
-        const stPierdo = document.getElementById('ov-status-pierdo');
-        stPierdo.textContent = pierdoClosed ? '🔒 CERRADO' : '🔓 ABIERTO';
-        stPierdo.className = pierdoClosed
-          ? 'px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black'
-          : 'px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black';
-
-        const calloutBox = document.getElementById('ov-callout-box');
-        const calloutText = document.getElementById('ov-callout-text');
-        calloutBox.classList.remove('animate-danger-pulse');
-
-        if (state.result) {
-          calloutBox.className = 'rounded-2xl p-4 text-center border-2 border-amber-400 bg-amber-500/20 text-amber-200 transition-all';
-          calloutText.textContent = state.result === 'GANO'
-            ? '🏆 ¡GANÓ LA PARTIDA! ENTREGANDO RECOMPENSAS'
-            : '💀 ¡PERDIÓ LA PARTIDA! ENTREGANDO RECOMPENSAS';
-        } else if (isGlobalClosed || (state.locks.GANO && state.locks.PIERDO)) {
-          calloutBox.className = 'rounded-2xl p-4 text-center border-2 border-rose-500 bg-rose-600/35 text-white transition-all animate-danger-pulse';
-          calloutText.textContent = '⛔ DINÁMICA CERRADA — NO ENVIAR MÁS';
-        } else if (state.locks.GANO && !state.locks.PIERDO) {
-          const needed = calc.diff > 0 ? ` (${fmt(calc.diff)})` : '';
-          calloutBox.className = 'rounded-2xl p-4 text-center border-2 border-amber-400 bg-amber-500/20 text-amber-300 transition-all';
-          calloutText.textContent = `🔒 GANO CERRADO • SOLO SE RECIBE PIERDO${needed}`;
-        } else if (state.locks.PIERDO && !state.locks.GANO) {
-          const needed = calc.diff < 0 ? ` (${fmt(Math.abs(calc.diff))})` : '';
-          calloutBox.className = 'rounded-2xl p-4 text-center border-2 border-amber-400 bg-amber-500/20 text-amber-300 transition-all';
-          calloutText.textContent = `🔒 PIERDO CERRADO • SOLO SE RECIBE GANO${needed}`;
-        } else if (calc.diff > 0) {
-          calloutBox.className = 'rounded-2xl p-4 text-center border-2 border-amber-400 bg-amber-500/20 text-amber-300 transition-all';
-          calloutText.textContent = `⚡ FALTAN ${fmt(calc.diff)} EN PIERDO PARA EQUILIBRAR`;
-        } else if (calc.diff < 0) {
-          calloutBox.className = 'rounded-2xl p-4 text-center border-2 border-amber-400 bg-amber-500/20 text-amber-300 transition-all';
-          calloutText.textContent = `⚡ FALTAN ${fmt(Math.abs(calc.diff))} EN GANO PARA EQUILIBRAR`;
-        } else if (calc.matchedVolume > 0) {
-          calloutBox.className = 'rounded-2xl p-4 text-center border-2 border-emerald-400 bg-emerald-500/20 text-emerald-300 transition-all';
-          calloutText.textContent = '✅ EQUILIBRIO PERFECTO — AMBOS LADOS CALZADOS';
-        } else {
-          calloutBox.className = 'rounded-2xl p-4 text-center border-2 border-emerald-500/50 bg-emerald-500/15 text-emerald-200 transition-all';
-          calloutText.textContent = '🟢 DINÁMICA ABIERTA — ENVÍA TUS PANES';
-        }
-      }
-
-      // -------------------- INICIALIZACIÓN SEGURA --------------------
-      function initApp() {
-        document.getElementById('modal-cancel').addEventListener('click', closeConfirm);
-        document.getElementById('modal-confirm').addEventListener('click', function () {
-          if (typeof pendingConfirmCallback === 'function') pendingConfirmCallback();
-          closeConfirm();
+        conn.on('close', () => {
+          pill.classList.remove('online');
+          txt.textContent = 'Stream desconectado (reintentando)';
+          setTimeout(connectAdminClient, 3000);
         });
+      });
 
-        document.getElementById('unit-select').addEventListener('change', function (e) {
-          state.unit = e.target.value;
-          saveState();
-          renderAll();
-        });
+      peer.on('error', () => {
+        pill.classList.remove('online');
+        txt.textContent = 'Esperando que abra el Overlay (' + roomCode + ')';
+        setTimeout(connectAdminClient, 3500);
+      });
+    }
 
-        document.getElementById('multiplier-input').addEventListener('input', function (e) {
-          const val = parseFloat(e.target.value);
-          if (!isNaN(val) && val >= 1.01 && val <= 2.0) {
-            state.multiplier = val;
-            saveState();
-            renderAll();
-          }
-        });
+    function changeRoom() {
+      const val = document.getElementById('roomInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!val) return;
+      roomCode = val;
+      localStorage.setItem('dota_room', roomCode);
+      connectAdminClient();
+    }
 
-        document.getElementById('bet-form').addEventListener('submit', function (e) {
-          e.preventDefault();
-          const nameInput = document.getElementById('bet-name');
-          const phoneInput = document.getElementById('bet-phone');
-          const amountInput = document.getElementById('bet-amount');
-          const lateInput = document.getElementById('bet-late-checkbox');
+    document.addEventListener('keydown', e => {
+      if (!isOverlay && (e.key === 'F2' || e.key === 'Escape')) togglePanic();
+    });
 
-          const name = nameInput.value.trim();
-          const phone = phoneInput.value.trim();
-          const amount = round2(parseFloat(amountInput.value));
-
-          if (!name || isNaN(amount) || amount <= 0) {
-            showToast('Ingresa un alias y un monto válido', 'error');
-            return;
-          }
-
-          const isAutoLate = state.panicLocked || state.locks[state.formSide];
-          const isLate = lateInput.checked || isAutoLate;
-          const now = new Date();
-          const timeStr = now.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-          state.entries.push({
-            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-            time: timeStr,
-            name,
-            phone,
-            side: state.formSide,
-            amount,
-            late: isLate,
-            paidOut: false,
-            refunded: false
-          });
-
-          nameInput.value = '';
-          phoneInput.value = '';
-          amountInput.value = '';
-          lateInput.checked = false;
-          nameInput.focus();
-
-          saveState();
-          renderAll();
-
-          if (isLate) {
-            showToast(`⚠️ ${name} registrado como Excedente / Devolver (1.0x)`, 'warning');
-          } else {
-            showToast(`✅ ${name} (${fmt(amount)}) registrado`, 'success');
-          }
-        });
-
-        document.addEventListener('keydown', function (e) {
-          if (overlayForceActive) return;
-          if (e.key === 'F2' || e.key === 'Escape') {
-            const confirmOpen = !document.getElementById('confirm-modal').classList.contains('hidden');
-            const historyOpen = !document.getElementById('history-modal').classList.contains('hidden');
-            if ((confirmOpen || historyOpen) && e.key === 'Escape') {
-              closeConfirm();
-              closeHistoryModal();
-              return;
-            }
-            e.preventDefault();
-            window.togglePanicStop();
-          }
-        });
-
-        renderViewMode();
-        renderAll();
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initApp);
-      } else {
-        initApp();
-      }
-    })();
+    loadLocal();
+    if (isOverlay) {
+      document.body.classList.add('overlay-mode');
+      document.getElementById('overlayView').style.display = 'block';
+      renderOverlay(getOverlayPayload());
+      initOverlayHost();
+    } else {
+      document.getElementById('adminView').style.display = 'block';
+      document.getElementById('roomInput').value = roomCode;
+      renderAdmin();
+      connectAdminClient();
+    }
   </script>
 </body>
 </html>
