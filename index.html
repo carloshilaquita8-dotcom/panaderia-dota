@@ -224,9 +224,8 @@
       <div class="room-box">
         <span style="font-size:12px; font-weight:800; color:var(--muted);">SALA STREAM:</span>
         <input id="roomInput" type="text" value="DOTA1" maxlength="15" />
-        <button class="btn btn-blue btn-sm" onclick="changeRoom()">Conectar Sala</button>
+        <button class="btn btn-blue btn-sm" onclick="changeRoom()">🔄 Sincronizar</button>
         <button class="btn btn-purple btn-sm" onclick="copyOverlayLink()">📋 Copiar Link para OBS/TikTok</button>
-        <button class="btn btn-ghost btn-sm" onclick="openLocalOverlay()">🪟 Probar Overlay Aquí</button>
       </div>
     </div>
 
@@ -372,7 +371,6 @@
     let currentFilter = 'ALL';
     let peer = null;
     let conn = null;
-    let hostConns = [];
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -486,7 +484,7 @@
       const payload = getOverlayPayload();
       localStorage.setItem('dota_ov_sync', JSON.stringify(payload));
       if (conn && conn.open) {
-        conn.send({ type: 'SYNC', payload });
+        try { conn.send({ type: 'SYNC', payload }); } catch (e) {}
       }
     }
 
@@ -681,15 +679,11 @@
       showToast('📋 Link Overlay copiado para TikTok LIVE Studio');
     }
 
-    function openLocalOverlay() {
-      window.open(`${getBaseUrl()}?overlay=1&sala=${roomCode}`, '_blank', 'width=540,height=260');
-    }
-
     function toggleOvBg(mode) {
       document.getElementById('ovWrapper').classList.toggle('chroma', mode === 'chroma');
     }
 
-    /* CONEXIÓN REMOTA PEERJS (PC STREAM = HOST | CELULAR = CLIENTE) */
+    /* CONEXIÓN REMOTA CON HANDSHAKE BIDIRECCIONAL Y HEARTBEAT */
     function initOverlayHost() {
       const hostId = 'dota-pan-sala-' + roomCode;
       const statusEl = document.getElementById('ovConnStatus');
@@ -701,11 +695,22 @@
       });
 
       peer.on('connection', c => {
-        hostConns.push(c);
         statusEl.textContent = '🟢 Celular Admin Conectado';
-        c.on('data', msg => {
-          if (msg && msg.type === 'SYNC') renderOverlay(msg.payload);
+        c.on('open', () => {
+          c.send({ type: 'REQ_SYNC' });
         });
+        c.on('data', msg => {
+          if (msg && msg.type === 'SYNC') {
+            localStorage.setItem('dota_ov_sync', JSON.stringify(msg.payload));
+            renderOverlay(msg.payload);
+          }
+        });
+      });
+
+      peer.on('error', err => {
+        if (err.type === 'unavailable-id') {
+          statusEl.textContent = '⚠️ Sala duplicada en otra pestaña';
+        }
       });
 
       peer.on('disconnected', () => {
@@ -736,19 +741,23 @@
           pill.classList.add('online');
           txt.textContent = 'Stream ' + roomCode + ' Conectado';
           broadcastState();
-          showToast('🟢 Conectado en vivo al Overlay del Stream');
+          setTimeout(broadcastState, 600);
+          showToast('🟢 Sincronizado con el Stream');
+        });
+        conn.on('data', msg => {
+          if (msg && msg.type === 'REQ_SYNC') broadcastState();
         });
         conn.on('close', () => {
           pill.classList.remove('online');
           txt.textContent = 'Stream desconectado (reintentando)';
-          setTimeout(connectAdminClient, 3000);
+          setTimeout(connectAdminClient, 2500);
         });
       });
 
       peer.on('error', () => {
         pill.classList.remove('online');
-        txt.textContent = 'Esperando que abra el Overlay (' + roomCode + ')';
-        setTimeout(connectAdminClient, 3500);
+        txt.textContent = 'Esperando Overlay (' + roomCode + ')';
+        setTimeout(connectAdminClient, 3000);
       });
     }
 
@@ -768,13 +777,21 @@
     if (isOverlay) {
       document.body.classList.add('overlay-mode');
       document.getElementById('overlayView').style.display = 'block';
-      renderOverlay(getOverlayPayload());
+      try {
+        const last = JSON.parse(localStorage.getItem('dota_ov_sync'));
+        renderOverlay(last || getOverlayPayload());
+      } catch (e) {
+        renderOverlay(getOverlayPayload());
+      }
       initOverlayHost();
     } else {
       document.getElementById('adminView').style.display = 'block';
       document.getElementById('roomInput').value = roomCode;
       renderAdmin();
       connectAdminClient();
+      setInterval(() => {
+        if (conn && conn.open) broadcastState();
+      }, 2000);
     }
   </script>
 </body>
